@@ -1,0 +1,139 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Session } from '@supabase/supabase-js'
+import { demoAllocations, demoBills, demoDate } from './demo'
+import { companies, sriLankaDate, summarize, type Company } from './ledger'
+import { client, incompleteConfig, loadDashboard, type Snapshot } from './supabase'
+import './styles.css'
+
+const money = new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR' })
+const formatMoney = (minorUnits: number) => money.format(minorUnits / 100)
+const formatDate = (value: string) => value.split('-').reverse().join('/')
+
+function Dashboard({ bills, allocations, today }: Snapshot & { today: string }) {
+  const [company, setCompany] = useState<Company | ''>('')
+  const { rows, outstanding, overdue, uncleared } = summarize(bills, allocations, today, company)
+
+  return <>
+    <div className="toolbar">
+      <h1>Collections</h1>
+      <label>Company
+        <select value={company} onChange={(event) => setCompany(event.target.value as Company | '')}>
+          <option value="">All companies</option>
+          {companies.map((name) => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+    </div>
+    <dl className="totals">
+      <div><dt>Outstanding</dt><dd>{formatMoney(outstanding)}</dd></div>
+      <div><dt>Overdue</dt><dd>{formatMoney(overdue)}</dd></div>
+      <div><dt>Uncleared cheques</dt><dd>{formatMoney(uncleared)}</dd></div>
+    </dl>
+    <section aria-labelledby="bills-heading">
+      <h2 id="bills-heading">Bills</h2>
+      {rows.length === 0 ? <p>No bills to display.</p> :
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Bills">
+          <table>
+            <thead><tr><th>Bill</th><th>Shop</th><th>Company</th><th>Due date</th><th>Status</th><th>Balance</th></tr></thead>
+            <tbody>{rows.map((row) => <tr key={row.reference}>
+              <th scope="row">{row.reference}</th><td>{row.shop}</td><td>{row.company}</td>
+              <td>{formatDate(row.dueDate)}</td><td>{row.status}</td><td>{formatMoney(row.balance)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+    </section>
+  </>
+}
+
+function SignIn() {
+  const [message, setMessage] = useState('')
+  const [pending, setPending] = useState(false)
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!client || pending) return
+    const form = new FormData(event.currentTarget)
+    setPending(true)
+    setMessage('')
+    try {
+      const { error } = await client.auth.signInWithPassword({
+        email: String(form.get('email')), password: String(form.get('password')),
+      })
+      if (error) setMessage('Sign-in failed. Check your credentials and try again.')
+    } catch {
+      setMessage('Could not reach the sign-in service. Try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return <section className="sign-in">
+    <h1>Staff sign-in</h1>
+    <form onSubmit={signIn}>
+      <label>Email<input required name="email" type="email" autoComplete="username" /></label>
+      <label>Password<input required name="password" type="password" autoComplete="current-password" /></label>
+      <button disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
+      {message && <p role="alert">{message}</p>}
+    </form>
+  </section>
+}
+
+function StaffDashboard() {
+  const [snapshot, setSnapshot] = useState<Snapshot>()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    loadDashboard().then(
+      (data) => { if (current) setSnapshot(data) },
+      () => { if (current) setFailed(true) },
+    )
+    return () => { current = false }
+  }, [attempt])
+
+  if (failed) return <><p role="alert">Could not load the ledger. Check your staff access or try again.</p>
+    <button onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>Retry</button></>
+  if (!snapshot) return <p role="status">Loading ledger…</p>
+  return <Dashboard {...snapshot} today={sriLankaDate(new Date())} />
+}
+
+function App() {
+  const [session, setSession] = useState<Session | null | undefined>()
+  const [signOutFailed, setSignOutFailed] = useState(false)
+
+  useEffect(() => {
+    if (!client) return
+    const { data } = client.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setSignOutFailed(false)
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  async function signOut() {
+    try {
+      const result = await client?.auth.signOut({ scope: 'local' })
+      setSignOutFailed(Boolean(result?.error))
+    } catch {
+      setSignOutFailed(true)
+    }
+  }
+
+  return <>
+    <header><div className="shell topbar">
+      <strong>Credit Book</strong>
+      {session && <button onClick={signOut}>Sign out</button>}
+      {!client && !incompleteConfig && <span>Demo data</span>}
+    </div></header>
+    <main className="shell">
+      {signOutFailed && <p role="alert">Could not sign out. Try again.</p>}
+      {incompleteConfig ? <p role="alert">Set both Supabase environment variables.</p>
+        : !client ? <Dashboard bills={demoBills} allocations={demoAllocations} today={demoDate} />
+        : session === undefined ? <p role="status">Checking session…</p>
+        : session ? <StaffDashboard key={session.user.id} /> : <SignIn />}
+    </main>
+  </>
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
