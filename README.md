@@ -1,6 +1,6 @@
 # Credit Book
 
-React, TypeScript and Vite for the frontend. Supabase handles PostgreSQL and staff authentication. This first slice is a read-only collections dashboard with a company filter and computed bill balances. Its demo fixtures contain fictitious shops and take effect when neither Supabase environment variable is set.
+React, TypeScript and Vite for the frontend. Supabase handles PostgreSQL and staff authentication. The collections dashboard has a company filter, calculated bill balances and a cash payment form. Demo payments last until the page reloads. Its demo fixtures contain fictitious shops and take effect when neither Supabase environment variable is set.
 
 ## Run locally
 
@@ -15,8 +15,8 @@ npm run dev
 
 ## Configure Supabase and Cloudflare Pages
 
-1. Create a Supabase project. Apply the SQL in supabase/migrations to an empty project.
-2. Disable public sign-ups in Supabase Auth. Provision users in Supabase, then add each user's Auth UUID to public.staff with the role owner or clerk. Both roles have read access in this slice.
+1. Create a Supabase project. Apply the SQL files in supabase/migrations in filename order to an empty project.
+2. Disable public sign-ups in Supabase Auth. Provision users in Supabase, then add each user's Auth UUID to public.staff with the role owner or clerk. Both roles can view bills and record cash payments.
 3. Copy .env.example to .env.local and set the project URL and publishable key for local testing. Use only the publishable key in the browser.
 4. Connect the GitHub repo in Cloudflare Pages. Set the build command to npm run build and the output directory to dist. Set NODE_VERSION to 22 and configure both VITE_ variables. A deployment without either VITE_ variable serves the sample demo.
 
@@ -26,6 +26,8 @@ Use a separate branch for each change and merge through pull requests. Extend th
 
 ## Before handling live balances
 
-This slice does not yet provide data-entry forms, customer management, receipt allocation writes, cheque transitions, audit events, statements, or report exports. The dashboard currently loads a single snapshot. Move large report calculations and pagination to the database before validating the five-year data target.
+This slice records and allocates cash payments, with a receipt number and staff attribution. Customer and bill entry, cheque entry and transitions, full audit history, statements and report exports are pending. The dashboard currently loads a single snapshot. Move large report calculations and pagination to the database before validating the five-year data target.
+
+Cash payments that exceed the selected open balances are rejected while the advance-credit rule is open. Enter original bill dates when importing opening bills. Existing records without a bill date use the due date as a fallback for allocation order.
 
 The demo assumes an uncleared cheque reduces the outstanding balance on receipt and a bounce restores it. Confirm this rule with the distributor before implementing writes. Verify staff access against a test Supabase project and test a daily backup restore before go-live.

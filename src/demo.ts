@@ -3,10 +3,11 @@ import type { Allocation, Bill } from './ledger'
 export const demoDate = '2026-11-28'
 
 export const demoBills: Bill[] = [
-  { reference: 'RG-1043', shop: 'Lake Road Stores', company: 'Raigam', dueDate: '2026-11-18', amount: 1_850_000 },
-  { reference: 'WP-2131', shop: 'Lake Road Stores', company: 'Wijaya Products', dueDate: '2026-12-08', amount: 900_000 },
-  { reference: 'PR-1288', shop: 'Central Grocers', company: 'Prima', dueDate: '2026-11-28', amount: 680_000 },
-  { reference: 'SM-3071', shop: 'Market Corner', company: 'Samahan', dueDate: '2026-11-16', amount: 420_000 },
+  { reference: 'RG-1043', shop: 'Lake Road Stores', company: 'Raigam', billDate: '2026-10-19', dueDate: '2026-11-18', amount: 1_850_000 },
+  { reference: 'RG-1048', shop: 'Lake Road Stores', company: 'Raigam', billDate: '2026-11-17', dueDate: '2026-12-17', amount: 350_000 },
+  { reference: 'WP-2131', shop: 'Lake Road Stores', company: 'Wijaya Products', billDate: '2026-11-08', dueDate: '2026-12-08', amount: 900_000 },
+  { reference: 'PR-1288', shop: 'Central Grocers', company: 'Prima', billDate: '2026-10-29', dueDate: '2026-11-28', amount: 680_000 },
+  { reference: 'SM-3071', shop: 'Market Corner', company: 'Samahan', billDate: '2026-10-17', dueDate: '2026-11-16', amount: 420_000 },
 ]
 
 export const demoAllocations: Allocation[] = [

@@ -5,6 +5,7 @@ export type Bill = {
   reference: string
   shop: string
   company: Company
+  billDate: string
   dueDate: string
   amount: number
 }

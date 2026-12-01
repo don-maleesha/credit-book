@@ -15,6 +15,7 @@
     "react-dom": "^19"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "typescript": "^5",

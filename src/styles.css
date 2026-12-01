@@ -24,3 +24,10 @@ th, td { text-align: left; padding: .7rem .6rem; border-bottom: 1px solid #dbe7e
 th:last-child, td:last-child { text-align: right; }
 .sign-in { max-width: 25rem; margin-inline: auto; }
 form { display: grid; gap: 1rem; margin-top: 1rem; }
+
+.cash-payment { margin-bottom: 1.5rem; }
+.cash-payment fieldset { min-width: 0; display: grid; gap: .75rem; border: 1px solid #d1dfdc; border-radius: .35rem; }
+.cash-payment input { min-width: 0; }
+.bill-choice { display: flex; align-items: center; flex-wrap: wrap; }
+.bill-choice strong { margin-left: auto; }
+.payment-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

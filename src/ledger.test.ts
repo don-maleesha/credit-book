@@ -5,7 +5,7 @@ import { sriLankaDate, summarize } from './ledger'
 describe('Credit Book demo ledger', () => {
   it('totals open balances, overdue debt and uncleared cheque allocations', () => {
     expect(summarize(demoBills, demoAllocations, demoDate, '')).toMatchObject({
-      outstanding: 2_430_000, overdue: 1_050_000, uncleared: 500_000,
+      outstanding: 2_780_000, overdue: 1_050_000, uncleared: 500_000,
     })
   })
 
