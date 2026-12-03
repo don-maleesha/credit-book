@@ -39,9 +39,9 @@ export function Cheques() {
           const cheque = payment.cheque!
           const shop = store.ledger.customers.find((item) => item.id === payment.customer)
           return <tr key={payment.id}>
-            <td><DateText value={cheque.date} /><span className="sub"><ChequeNote payment={payment} today={store.today} /></span></td>
+            <td className="wrap"><DateText value={cheque.date} /><span className="sub"><ChequeNote payment={payment} today={store.today} /></span></td>
             <td className="mono">{cheque.no}<span className="sub" style={{ fontWeight: 400 }}>{cheque.bank}</span></td>
-            <td>{shop?.name}<span className="sub">{shop?.town}</span></td>
+            <td className="wrap">{shop?.name}<span className="sub">{shop?.town}</span></td>
             <td><Co name={payment.company} /></td>
             <td>{payment.alloc.map((item, index) => {
               const bill = store.ledger.bills.find((other) => other.ref === item.bill)

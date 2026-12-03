@@ -56,14 +56,14 @@ export function BillTable({ bills, customers }: { bills: Bill[]; customers: Cust
       const shop = customers.find((item) => item.id === bill.customer)
       return <GoRow key={bill.ref} to={`/bills/${encodeURIComponent(bill.ref)}`} className={bill.status === 'Cancelled' ? 'struck' : undefined}>
         <td className="mono">{bill.no}<span className="sub" style={{ fontWeight: 400 }}>{bill.ref}</span></td>
-        <td>{shop?.name}<span className="sub">{shop?.town}</span></td>
-        <td><Co name={bill.company} /></td>
+        <td className="wrap">{shop?.name}<span className="sub">{shop?.town}</span></td>
+        <td className="wrap"><Co name={bill.company} /></td>
         <td>{formatDate(bill.date)}</td>
-        <td>{formatDate(bill.due)}<span className="sub"><LateTag bill={bill} /></span></td>
+        <td className="wrap">{formatDate(bill.due)}<span className="sub"><LateTag bill={bill} /></span></td>
         <td className="r mono">{formatMoney(bill.amount)}</td>
         <td className="r">{bill.paid ? formatMoney(bill.paid) : <Dash />}</td>
         <td className="r mono">{bill.balance ? formatMoney(bill.balance) : <Dash />}</td>
-        <td><Pill status={bill.status} />{bill.bounced && bill.balance > 0 && <span className="sub tag bad">{en.common.chequeBounced}</span>}</td>
+        <td className="wrap"><Pill status={bill.status} />{bill.bounced && bill.balance > 0 && <span className="sub tag bad">{en.common.chequeBounced}</span>}</td>
       </GoRow>
     })}</tbody>
   </table></div>

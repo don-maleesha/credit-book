@@ -23,8 +23,8 @@ Copy the prototype HTML into the repo (for example `docs/credit-book-prototype.h
 
 | Topic | Prototype | Build this (SRS) |
 |---|---|---|
-| Body text | 14px | **16px minimum** (UX-2). Scale the type sizes in section 4. |
-| Buttons, inputs, selects, tabs, chips | 30 to 38px tall | **44px minimum height** (UX-2). Small table buttons are also 44px tall on touch screens. |
+| Body text | 14px | **Below 760px wide: 16px minimum** (UX-2), with the phone type sizes in section 4. **At 760px and wider: the prototype's sizes exactly** (14px body). Decided with the client on 03/12/2026 because 16px text and 44px controls felt too big on desktop. |
+| Buttons, inputs, selects, tabs, chips, menu items | 30 to 38px tall | **Below 760px wide: 44px minimum height** (UX-2), small table buttons included. **At 760px and wider: the prototype's sizes exactly.** |
 | Dates | `28 Nov 2026` | **`dd/mm/yyyy`**, for example `28/11/2026` (UX-11). Short forms such as "26 Nov" become `26/11`. |
 | Amounts | `Rs 12,500` | **`Rs 12,500.00`**, always with two decimals (UX-11). Use `Intl.NumberFormat('en-LK', {minimumFractionDigits: 2, maximumFractionDigits: 2})` with the prefix `Rs `. Amount inputs open the number keypad on phones (`inputmode="decimal"`). |
 | Pending bill pill | Blue | **Grey** (UX-5) |
@@ -128,22 +128,22 @@ A pill is a rounded label (radius 99px) with a 6px dot in the text colour, the s
 - **All numbers** in tables, cards and amounts use `font-variant-numeric: tabular-nums`, so the digits line up.
 - Headings use `text-wrap: balance` and `letter-spacing: -0.01em`.
 
-**Type scale (SRS: 16px base).** The prototype value is shown for reference. Build with the right-hand column.
+**Type scale.** At 760px and wider, use the prototype column exactly. Below 760px, use the phone column (SRS UX-2: 16px base).
 
-| Role | Prototype | Build | Font / weight |
+| Role | Prototype (760px and wider) | Phone (below 760px) | Font / weight |
 |---|---|---|---|
 | Body, table cells, inputs | 14px | **16px**, line height 1.5 | Inter 400 |
-| Page title (h1) | 24.8px | **28px** (24px on phones) | Manrope 800 |
+| Page title (h1) | 24.8px (20.8px at 560px and below) | **28px** (24px at 560px and below) | Manrope 800 |
 | Dashboard greeting | 27px | **30px** | Manrope 800 |
 | Section title (h2) | 16.8px | **19px** | Manrope 700 |
-| Hero amount ("Money to collect") | 41.6px | **44px** (34px on phones) | Manrope 800, `letter-spacing: -0.02em` |
+| Hero amount ("Money to collect") | 41.6px (33.6px at 700px and below) | **34px** | Manrope 800, `letter-spacing: -0.02em` |
 | Stat amount (company cards, side stats, summary) | 20 to 22px | **22px** | Manrope 800 |
 | Labels, eyebrows, table headers | 10 to 12px uppercase | **13px**, uppercase, `letter-spacing: .06em`, weight 600, `--muted` | Inter 600 |
 | Secondary line under a cell | 11 to 12px | **14px**, `--muted` | Inter 400 |
 | Pill text | 10.6px | **13px**, weight 600 | Inter 600 |
 | Button text | 14px | **16px**, weight 600 | Inter 600 |
 
-Do not use text smaller than 13px anywhere.
+Below 760px, do not use text smaller than 13px anywhere. At 760px and wider, the prototype's smaller labels (down to about 11px) are allowed.
 
 ---
 
@@ -183,7 +183,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 1. **Brand.** A 34px square with radius 9px in `--accent`, holding "CB" in white Manrope 800. Next to it, "Credit Book" in Manrope 1.05rem, with the distributor name and town below in 12px `--muted`.
 2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Ageing report.
    - Each item has an 18px line icon (stroke 1.8, `--muted`) and a text label.
-   - Item padding is 9px × 10px with radius 8px, and the item is at least 44px tall.
+   - Item padding is 9px × 10px with radius 8px. Below 760px the item is at least 44px tall.
    - Hover: `--surface-2` background.
    - Active: `--surface` background, `--shadow`, `--accent-strong` text, weight 600.
    - **Count badges** on the right, as small rounded chips (`--warn-soft` / `--warn`):
@@ -192,7 +192,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. Put the signed-in user's name and role, and Sign out, at the bottom of the menu instead.
 
 **Top bar** (above the main column). It is sticky at the top, has the `--bg` background, 6px top and 14px bottom padding, and a 26px margin below. From left to right:
-- The label "COMPANY" (13px uppercase, `--muted`).
+- The label "COMPANY" (0.72rem uppercase, `--muted`; 13px below 760px).
 - The **company switcher**: a segmented control with a `--surface-2` track, radius 9px and 3px padding. The buttons are "All companies" followed by one button per company. The selected button has a `--surface` background, `--shadow`, `--fg` text and weight 600. The others are `--muted`. The switcher scrolls sideways inside its own container if it is too wide.
 - On the right: "Today, dd/mm/yyyy" in `--muted`.
 
@@ -201,7 +201,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 ### 6.2 Phone (820px or narrower)
 
 - The left menu is hidden. The top bar shows a small brand (a 28px "CB" square with "Credit Book"), then the company switcher on a full-width row below it. The date is hidden.
-- A **bottom tab bar** is fixed to the bottom. It has a `--surface` background with a 1px `--line` top border, and adds the safe-area inset to its bottom padding. It has five equal tabs: a 20px icon over a text label (Dashboard, Bills, Cheques, Customers, Ageing). The active tab is `--accent` and the others are `--muted`. Each tab is at least 44px tall.
+- A **bottom tab bar** is fixed to the bottom. It has a `--surface` background with a 1px `--line` top border, and adds the safe-area inset to its bottom padding. It has five equal tabs: a 20px icon over a text label (Dashboard, Bills, Cheques, Customers, Ageing). The active tab is `--accent` and the others are `--muted`. Below 760px each tab is at least 44px tall, with a 13px label.
 - Add bottom padding to the page of the bar height plus 84px, so the bar never covers content.
 
 ### 6.3 Breakpoints
@@ -213,7 +213,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 | 700px or less | Dashboard hero stacks; the side stats move under the main figure. |
 | 560px or less | Forms go to one column. Ageing buckets: 2 columns. h1 is 24px. |
 
-**Tables** never make the page scroll sideways. Each table sits in its own container with `overflow-x: auto`. On phones, consider turning the bills and customers tables into stacked cards.
+**Tables** never make the page scroll sideways. Each table sits in its own container with `overflow-x: auto`. On the Bills and Cheques tables, the shop, note and company text wraps so the table fits a 1280px screen without scrolling sideways. On phones, consider turning the bills and customers tables into stacked cards.
 
 ---
 
@@ -411,12 +411,12 @@ Fields, in two columns (one on phones):
 
 | Component | Spec |
 |---|---|
-| Button | 44px minimum height, 14px horizontal padding, radius 8px, weight 600. **Secondary:** `--surface` background with a `--line` border, which darkens to `--muted` on hover. **Primary:** `--accent` background with `--accent-fg` text, `--accent-strong` on hover. **Danger:** red text on secondary. |
-| Input / select | 44px minimum height, `--bg` fill, `--line` border, radius 8px. The label sits above in 13px weight 600 `--muted`. Help text sits below in 14px `--muted`. The error sits below in `--bad`. |
-| Segmented control | Used for the company switcher and Cash/Cheque (section 6.1). Each option is at least 44px tall. Use `role="radiogroup"` where it holds a choice. |
+| Button | 8px × 14px padding (44px minimum height below 760px), radius 8px, weight 600. **Secondary:** `--surface` background with a `--line` border, which darkens to `--muted` on hover. **Primary:** `--accent` background with `--accent-fg` text, `--accent-strong` on hover. **Danger:** red text on secondary. |
+| Input / select | 8px × 10px padding (44px minimum height below 760px), `--bg` fill, `--line` border, radius 8px. The label sits above in 0.78rem weight 600 `--muted` (13px below 760px). Help text sits below in 0.74rem `--muted` (14px below 760px). The error sits below in `--bad`. |
+| Segmented control | Used for the company switcher and Cash/Cheque (section 6.1). Option padding 6px × 12px; below 760px each option is at least 44px tall. Use `role="radiogroup"` where it holds a choice. |
 | Filter chip | Radius 99px with a `--line` border and a count in `--muted`. Selected: `--fg` background with `--bg` text. |
 | Panel | `--surface` background, `--line` border, radius 14px, `--shadow`. The header has 14px × 16px padding with the h2 on the left and a link on the right. |
-| Table | Headers are 13px uppercase `--muted` with a `--line` bottom border. Cells have 10px × 12px padding with a `--line` divider. Numbers are right-aligned and tabular. A clickable row has a pointer cursor and a `--surface-2` hover, is focusable, and opens on Enter. |
+| Table | Headers are 0.72rem uppercase `--muted` (13px below 760px) with a `--line` bottom border. Cells have 10px × 12px padding with a `--line` divider. Numbers are right-aligned and tabular. A clickable row has a pointer cursor and a `--surface-2` hover, is focusable, and opens on Enter. |
 | Modal | Backdrop as in section 3.2. Up to 620px wide, 40px from the top, and scrolls if tall. Esc and × close it. Focus moves to the first field. |
 | Toast | Fixed bottom-centre, 24px plus the safe-area inset. `--fg` background with `--bg` text, radius 10px, weight 600. Shows for about 3 seconds. Use `role="status"`. |
 | Empty state | Centred `--muted` text with 28px padding, plus a next step where one helps. |
