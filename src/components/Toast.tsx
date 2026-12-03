@@ -13,7 +13,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<ShowToast>((message, tone = 'default') => {
     const id = ++nextId.current
     setItems((current) => [...current.slice(-2), { id, message, tone }])
-    window.setTimeout(() => setItems((current) => current.filter((item) => item.id !== id)), 4000)
+    window.setTimeout(() => setItems((current) => current.filter((item) => item.id !== id)), 3200)
   }, [])
 
   return <ToastContext.Provider value={show}>

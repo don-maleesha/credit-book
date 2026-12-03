@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { formatDate, formatMoney } from '../format'
 import { en } from '../i18n/en'
 import { Icon, type IconName } from './Icon'
@@ -69,15 +69,15 @@ export type Status =
   | 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled'
   | 'In hand' | 'Deposited' | 'Cleared' | 'Bounced'
 
-export type Tone = 'ok' | 'info' | 'neutral' | 'warn' | 'bad' | 'struck'
+export type Tone = 'ok' | 'info' | 'neutral' | 'warn' | 'bad'
 
+// Design spec section 3.3. A cancelled bill uses the grey pill; its table row is struck through (BR-6).
 const statusTones: Record<Status, Tone> = {
   Paid: 'ok', Cleared: 'ok',
   'Partly paid': 'info',
-  Pending: 'neutral', 'In hand': 'neutral',
+  Pending: 'neutral', 'In hand': 'neutral', Cancelled: 'neutral',
   Deposited: 'warn',
   Overdue: 'bad', Bounced: 'bad',
-  Cancelled: 'struck',
 }
 
 export function statusTone(status: Status): Tone {
@@ -88,8 +88,10 @@ export function StatusPill({ status }: { status: Status }) {
   return <span className={`pill ${statusTone(status)}`}>{status}</span>
 }
 
-export function BlacklistedTag() {
-  return <span className="blacklisted">{en.status.blacklisted}</span>
+/** FR-32 reminder tag. Pass `companies` when the flag covers only some of the shop's companies. */
+export function BlacklistedTag({ companies }: { companies?: string[] }) {
+  const text = companies?.length ? `${en.status.blacklisted}: ${companies.join(', ')}` : en.status.blacklisted
+  return <span className="blacklisted">{text}</span>
 }
 
 /* ---------- Company chip (plain text, no logos) ---------- */
@@ -109,6 +111,16 @@ export function Table({ label, children }: { label: string; children: ReactNode 
   return <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
     <table>{children}</table>
   </div>
+}
+
+/** A table row that opens a page on click or Enter (spec section 8). Put a real link in the first cell too. */
+export function LinkRow({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const navigate = useNavigate()
+  return <tr className={['link', className].filter(Boolean).join(' ')} tabIndex={0}
+    onClick={(event) => { if (!(event.target as HTMLElement).closest('a, button, input, label')) navigate(to) }}
+    onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) navigate(to) }}>
+    {children}
+  </tr>
 }
 
 /* ---------- Filter chips ---------- */
@@ -139,7 +151,6 @@ export function SearchBox({ label, value, onChange, placeholder }: {
 }) {
   return <label className="search">
     <span className="visually-hidden">{label}</span>
-    <Icon name="search" />
     <input type="search" value={value} placeholder={placeholder ?? label} autoComplete="off"
       onChange={(event) => onChange(event.target.value)} />
   </label>

@@ -1,5 +1,5 @@
 // All user-facing text lives here so Sinhala and Tamil files can be added later (NFR-10).
-// Keep words plain (UX-3). Add new labels here instead of writing text inside components.
+// Words follow design spec section 9: plain English, title case only for page titles and menu items.
 
 export const en = {
   app: {
@@ -7,6 +7,7 @@ export const en = {
     mark: 'CB',
     demoNote: 'Sample data. Changes you make are kept only until you reload the page.',
     demoBadge: 'Sample data',
+    demoDistributor: 'Sample Distributors, Kandy',
     loading: 'Loading…',
     loadFailed: 'Could not load the ledger. Check your connection and staff access, then try again.',
     retry: 'Try again',
@@ -14,13 +15,19 @@ export const en = {
     checkingSession: 'Checking your sign-in…',
   },
   nav: {
-    home: 'Home',
+    dashboard: 'Dashboard',
     bills: 'Bills',
-    customers: 'Customers',
     cheques: 'Cheques',
-    reports: 'Reports',
+    customers: 'Customers',
+    ageing: 'Ageing report',
+    ageingShort: 'Ageing',
     settings: 'Settings',
     menu: 'Main menu',
+    needAttention: (count: number) => `${count} need attention`,
+  },
+  roles: {
+    owner: 'Owner',
+    clerk: 'Office clerk',
   },
   topbar: {
     company: 'Company',

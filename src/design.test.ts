@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { statusTone } from './components/ui'
-import { formatDate, formatMoney } from './format'
+import { formatDate, formatMoney, formatShortDate } from './format'
 import { companyStorageKey, readStoredCompany, writeStoredCompany } from './shell/company'
 
 describe('display formats (UX-11)', () => {
@@ -19,10 +19,11 @@ describe('display formats (UX-11)', () => {
     expect(formatDate('2026-12-01T10:00:00+05:30')).toBe('01/12/2026')
     expect(formatDate('')).toBe('')
     expect(formatDate(null)).toBe('')
+    expect(formatShortDate('2026-11-26')).toBe('26/11')
   })
 })
 
-describe('status pills (UX-5)', () => {
+describe('status pills (UX-5, design spec 3.3)', () => {
   it('maps every status to the agreed colour', () => {
     expect(statusTone('Paid')).toBe('ok')
     expect(statusTone('Cleared')).toBe('ok')
@@ -32,7 +33,7 @@ describe('status pills (UX-5)', () => {
     expect(statusTone('Deposited')).toBe('warn')
     expect(statusTone('Overdue')).toBe('bad')
     expect(statusTone('Bounced')).toBe('bad')
-    expect(statusTone('Cancelled')).toBe('struck')
+    expect(statusTone('Cancelled')).toBe('neutral')
   })
 })
 
@@ -97,7 +98,7 @@ describe('colour tokens meet WCAG AA contrast (UX-1)', () => {
     ['fg', 'bg'], ['fg', 'surface'], ['fg', 'surface-2'],
     ['muted', 'bg'], ['muted', 'surface'], ['muted', 'surface-2'],
     ['accent', 'surface'], ['accent', 'bg'], ['accent-strong', 'surface'], ['accent-fg', 'accent'],
-    ['ok', 'ok-soft'], ['info', 'info-soft'], ['warn', 'warn-soft'], ['bad', 'bad-soft'],
+    ['ok', 'ok-soft'], ['info', 'info-soft'], ['warn', 'warn-soft'], ['bad', 'bad-soft'], ['neutral', 'neutral-soft'],
     ['warn', 'surface'], ['bad', 'surface'], ['ok', 'surface'],
     ['surface', 'bad'], ['bg', 'fg'],
   ]

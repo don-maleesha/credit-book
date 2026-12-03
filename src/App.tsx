@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import type { Session } from '@supabase/supabase-js'
 import { previewCashPayment, type CashPayment } from './cash'
@@ -13,18 +13,28 @@ import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, type Snapshot } from './supabase'
 
+// Development-only design check page; the production build leaves it out.
+const ComponentGallery = import.meta.env.DEV ? lazy(() => import('./pages/ComponentGallery')) : () => null
+
 /** The signed-in (or demo) app: shell, menu and pages. */
-function Workspace({ demo, onSignOut, ...data }: DashboardProps & { demo?: boolean; onSignOut?: () => void }) {
+function Workspace({ demo, onSignOut, userName, distributor, ...data }: DashboardProps & {
+  demo?: boolean
+  onSignOut?: () => void
+  userName: string
+  distributor?: string
+}) {
   const companyNames = useMemo(() => data.catalog.companies.map((item) => item.name), [data.catalog.companies])
+  const user = { name: userName, isOwner: data.catalog.isOwner }
   return <CompanyProvider companies={companyNames}>
     <Routes>
-      <Route element={<AppShell today={data.today} isOwner={data.catalog.isOwner} demo={demo} onSignOut={onSignOut} />}>
+      <Route element={<AppShell today={data.today} user={user} distributor={distributor} demo={demo} onSignOut={onSignOut} />}>
         <Route index element={<Dashboard {...data} />} />
         <Route path="bills" element={<ComingSoon title={en.nav.bills} />} />
-        <Route path="customers" element={<ComingSoon title={en.nav.customers} />} />
         <Route path="cheques" element={<ComingSoon title={en.nav.cheques} />} />
-        <Route path="reports" element={<ComingSoon title={en.nav.reports} />} />
+        <Route path="customers" element={<ComingSoon title={en.nav.customers} />} />
+        <Route path="ageing" element={<ComingSoon title={en.nav.ageing} />} />
         <Route path="settings" element={data.catalog.isOwner ? <ComingSoon title={en.nav.settings} /> : <Navigate to="/" replace />} />
+        {import.meta.env.DEV && <Route path="dev/components" element={<Suspense><ComponentGallery /></Suspense>} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
@@ -79,11 +89,13 @@ function DemoApp() {
     return reference
   }
 
-  return <Workspace demo bills={bills} allocations={allocations} today={demoDate} catalog={catalog}
+  return <Workspace demo userName={en.app.demoBadge} distributor={en.app.demoDistributor}
+    bills={bills} allocations={allocations} today={demoDate} catalog={catalog}
     recordPayment={recordPayment} saveShop={saveShop} saveBill={saveBill} />
 }
 
-function StaffApp({ onSignOut }: { onSignOut: () => void }) {
+// The staff member's name and the distributor's name come from Settings in step 3; until then the sign-in email is shown.
+function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   const [snapshot, setSnapshot] = useState<Snapshot & { catalog: Catalog }>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -104,7 +116,7 @@ function StaffApp({ onSignOut }: { onSignOut: () => void }) {
   if (!snapshot) return <CenteredMessage><p role="status">{en.app.loading}</p></CenteredMessage>
 
   const refresh = () => setAttempt((value) => value + 1)
-  return <Workspace {...snapshot} today={sriLankaDate(new Date())} onSignOut={onSignOut}
+  return <Workspace {...snapshot} today={sriLankaDate(new Date())} userName={userName} onSignOut={onSignOut}
     saveShop={async (input) => { await addCustomer(input); refresh() }}
     saveBill={async (input) => { const reference = await addBill(input); refresh(); return reference }}
     recordPayment={async (payment) => {
@@ -178,5 +190,5 @@ export function App() {
   if (incompleteConfig) return <CenteredMessage><p role="alert">{en.app.configMissing}</p></CenteredMessage>
   if (!client) return <DemoApp />
   if (session === undefined) return <CenteredMessage><p role="status">{en.app.checkingSession}</p></CenteredMessage>
-  return session ? <StaffApp key={session.user.id} onSignOut={signOut} /> : <SignIn />
+  return session ? <StaffApp key={session.user.id} userName={session.user.email ?? ''} onSignOut={signOut} /> : <SignIn />
 }
