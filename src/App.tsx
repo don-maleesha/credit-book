@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Route, Routes } from 'react-router'
+import type { Session } from '@supabase/supabase-js'
+import type { Catalog } from './catalog'
+import { useToast } from './components/Toast'
+import { en } from './i18n/en'
+import { sriLankaDate } from './ledger'
+import { Ageing } from './pages/Ageing'
+import { BillPage } from './pages/BillPage'
+import { Bills } from './pages/Bills'
+import { Cheques } from './pages/Cheques'
+import { CustomerPage } from './pages/CustomerPage'
+import { Customers } from './pages/Customers'
+import { Dashboard } from './pages/Dashboard'
+import { NotFound } from './pages/NotFound'
+import { AppShell } from './shell/AppShell'
+import { CompanyProvider } from './shell/company'
+import { WorkspaceProvider } from './shell/workspace'
+import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
+import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, type Snapshot } from './supabase'
+
+/** The signed-in (or demo) app: shell, menu and pages. */
+function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void }) {
+  return <StoreProvider store={store}>
+    <CompanyProvider companies={store.companies}>
+      <WorkspaceProvider>
+        <Routes>
+          <Route element={<AppShell onSignOut={onSignOut} />}>
+            <Route index element={<Dashboard />} />
+            <Route path="bills" element={<Bills />} />
+            <Route path="bills/:ref" element={<BillPage />} />
+            <Route path="cheques" element={<Cheques />} />
+            <Route path="customers" element={<Customers />} />
+            <Route path="customers/:id" element={<CustomerPage />} />
+            <Route path="ageing" element={<Ageing />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        </Routes>
+      </WorkspaceProvider>
+    </CompanyProvider>
+  </StoreProvider>
+}
+
+function DemoApp() {
+  return <Workspace store={useDemoStore()} />
+}
+
+// The staff member's name and the distributor's name come from Settings in step 3; until then the sign-in email is shown.
+function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
+  const [snapshot, setSnapshot] = useState<Snapshot & { catalog: Catalog }>()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let current = true
+    Promise.all([loadDashboard(), loadCatalog()]).then(
+      ([data, catalog]) => { if (current) setSnapshot({ ...data, catalog }) },
+      () => { if (current) setFailed(true) },
+    )
+    return () => { current = false }
+  }, [attempt])
+
+  const refresh = useCallback(() => setAttempt((value) => value + 1), [])
+  const today = sriLankaDate(new Date())
+  const store = useMemo<Store | null>(() => {
+    if (!snapshot) return null
+    const { ledger, records } = ledgerFromServer(snapshot, snapshot.catalog, today)
+    const companyId = (name: string) => snapshot.catalog.companies.find((company) => company.name === name)?.id ?? 0
+    const unavailable = async () => { throw new Error(en.payment.chequeUnavailable) }
+    return {
+      demo: false, today, distributor: '', user: { name: userName, isOwner: snapshot.catalog.isOwner },
+      companies: snapshot.catalog.companies.map((company) => company.name), banks: [], routes: [...new Set(snapshot.catalog.customers.map((customer) => customer.route).filter(Boolean))],
+      ledger, can: { cheques: false, cancelBill: false }, nextRef: nextReference(records),
+      async addBill(input) {
+        const reference = await addBill({ customerId: Number(input.customer), companyId: companyId(input.company), billNo: input.no, billDate: input.date, amount: input.amount, creditPeriod: input.days })
+        refresh()
+        return reference
+      },
+      async addCustomer(input) {
+        await addCustomer({ shop: input.name, town: input.town, ownerName: input.owner === '—' ? '' : input.owner, phone: input.phone === '—' ? '' : input.phone,
+          route: input.route, creditLimit: input.limit, creditPeriod: input.days, companyIds: input.companies.map(companyId) })
+        refresh()
+        return ''
+      },
+      async recordPayment(input) {
+        if (input.method !== 'Cash') return unavailable()
+        const shop = ledger.customers.find((customer) => customer.id === input.customer)?.name ?? ''
+        await saveCashPayment({ requestKey: input.requestKey, shop, company: input.company, billReferences: input.alloc.map((item) => item.bill), amount: input.amount, receivedOn: input.date })
+        refresh()
+      },
+      setCheque: unavailable,
+      cancelBill: unavailable,
+    }
+  }, [snapshot, today, userName, refresh])
+
+  if (failed) return <CenteredMessage>
+    <p role="alert">{en.app.loadFailed}</p>
+    <button className="btn primary" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>{en.app.retry}</button>
+  </CenteredMessage>
+  if (!store) return <CenteredMessage><p role="status">{en.app.loading}</p></CenteredMessage>
+  return <Workspace store={store} onSignOut={onSignOut} />
+}
+
+function CenteredMessage({ children }: { children: ReactNode }) {
+  return <main className="sign-in-page"><section className="panel sign-in">{children}</section></main>
+}
+
+function SignIn() {
+  const [message, setMessage] = useState('')
+  const [pending, setPending] = useState(false)
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!client || pending) return
+    const form = new FormData(event.currentTarget)
+    setPending(true)
+    setMessage('')
+    try {
+      const { error } = await client.auth.signInWithPassword({
+        email: String(form.get('email')), password: String(form.get('password')),
+      })
+      if (error) setMessage(en.signIn.failed)
+    } catch {
+      setMessage(en.signIn.offline)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return <main className="sign-in-page">
+    <section className="panel sign-in" aria-labelledby="sign-in-heading">
+      <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b></div></div>
+      <h1 id="sign-in-heading">{en.signIn.title}</h1>
+      <form onSubmit={signIn}>
+        <div className="field"><label htmlFor="sign-in-email">{en.signIn.email}</label>
+          <input id="sign-in-email" required name="email" type="email" autoComplete="username" /></div>
+        <div className="field"><label htmlFor="sign-in-password">{en.signIn.password}</label>
+          <input id="sign-in-password" required name="password" type="password" autoComplete="current-password" /></div>
+        <button className="btn primary" disabled={pending}>{pending ? en.signIn.pending : en.signIn.submit}</button>
+        {message && <p className="error" role="alert">{message}</p>}
+      </form>
+    </section>
+  </main>
+}
+
+export function App() {
+  const [session, setSession] = useState<Session | null | undefined>()
+  const toast = useToast()
+
+  useEffect(() => {
+    if (!client) return
+    const { data } = client.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  async function signOut() {
+    try {
+      const result = await client?.auth.signOut({ scope: 'local' })
+      if (result?.error) toast(en.topbar.signOutFailed)
+    } catch {
+      toast(en.topbar.signOutFailed)
+    }
+  }
+
+  if (incompleteConfig) return <CenteredMessage><p role="alert">{en.app.configMissing}</p></CenteredMessage>
+  if (!client) return <DemoApp />
+  if (session === undefined) return <CenteredMessage><p role="status">{en.app.checkingSession}</p></CenteredMessage>
+  return session ? <StaffApp key={session.user.id} userName={session.user.email ?? ''} onSignOut={signOut} /> : <SignIn />
+}

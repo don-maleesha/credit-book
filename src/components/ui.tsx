@@ -1,0 +1,124 @@
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
+import { formatDate } from '../format'
+import { en } from '../i18n/en'
+import type { Bill, Customer } from '../model'
+
+export type Status = 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled' | 'In hand' | 'Deposited' | 'Cleared' | 'Bounced'
+type Tone = 'ok' | 'info' | 'neutral' | 'warn' | 'bad'
+
+// Design spec 3.3 (SRS UX-5): Pending and In hand are grey, Partly paid is blue.
+const statusTones: Record<Status, Tone> = {
+  Paid: 'ok', Cleared: 'ok',
+  'Partly paid': 'info',
+  Pending: 'neutral', 'In hand': 'neutral', Cancelled: 'neutral',
+  Deposited: 'warn',
+  Overdue: 'bad', Bounced: 'bad',
+}
+
+export function statusTone(status: Status): Tone {
+  return statusTones[status]
+}
+
+// The prototype's pill class names.
+const pillClass: Record<string, string> = {
+  Paid: 'p-paid', 'Partly paid': 'p-partly', Pending: 'p-pending', Overdue: 'p-overdue', Cancelled: 'p-cancelled',
+  Received: 'p-received', Deposited: 'p-deposited', Cleared: 'p-cleared', Bounced: 'p-bounced',
+}
+
+/** Status pill. Cheques stored as Received show "In hand". */
+export function Pill({ status }: { status: string }) {
+  return <span className={`pill ${pillClass[status]}`}>{en.status[status] ?? status}</span>
+}
+
+export function Co({ name }: { name: string }) {
+  return <span className="co">{name}</span>
+}
+
+export function CoChips({ names }: { names: string[] }) {
+  return <span className="cos-list">{names.map((name) => <Co key={name} name={name} />)}</span>
+}
+
+/** FR-32 reminder tag. It never blocks anything. */
+export function Blacklisted({ customer, reason }: { customer: Customer; reason?: boolean }) {
+  if (!customer.blacklist) return null
+  const companies = customer.blacklist.companies?.length ? `: ${customer.blacklist.companies.join(', ')}` : ''
+  return <span className="blacklisted">{en.common.blacklisted}{companies}{reason ? ` · ${customer.blacklist.reason}` : ''}</span>
+}
+
+/** The small note under a due date (prototype lateTag). */
+export function LateTag({ bill }: { bill: Bill }) {
+  if (bill.status === 'Cancelled') return null
+  if (bill.balance <= 0) return bill.clearing > 0 ? <span className="tag warn">{en.common.chequeNotCleared}</span> : null
+  if (bill.late > 0) return <span className="tag bad">{en.common.daysOverdue(bill.late)}</span>
+  if (bill.late === 0) return <span className="tag warn">{en.common.dueToday}</span>
+  return <span className="tag">{en.common.dueIn(-bill.late)}</span>
+}
+
+export const Dash = () => <span className="tag">{en.common.none}</span>
+
+export function DateText({ value }: { value: string | null | undefined }) {
+  return <>{value ? formatDate(value) : en.common.none}</>
+}
+
+/** Table row that opens a page on click or Enter, like the prototype's data-go rows. */
+export function GoRow({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const navigate = useNavigate()
+  return <tr className={className ? `go ${className}` : 'go'} tabIndex={0}
+    onClick={(event) => { if (!(event.target as HTMLElement).closest('a,button,input,label')) navigate(to) }}
+    onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) navigate(to) }}>
+    {children}
+  </tr>
+}
+
+/** Prototype modal: scrim, 620px card, header with ×, form body and footer. Esc and the scrim close it. */
+export function Modal({ title, titleId, onClose, onSubmit, message, messageTone, submitLabel, busy, children, danger, focus }: {
+  title: string
+  titleId: string
+  onClose: () => void
+  onSubmit: () => void
+  message?: string
+  messageTone?: 'bad' | 'warn'
+  submitLabel: string
+  busy?: boolean
+  danger?: boolean
+  /** Id of the field that gets focus on open, as in the prototype; defaults to the first field. */
+  focus?: string
+  children: ReactNode
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    (focus ? document.getElementById(focus) : box.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([readonly]),select,textarea'))?.focus()
+    return () => opener?.focus()
+  }, [focus])
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') onClose()
+  }
+  return <div className="scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} onKeyDown={onKeyDown}>
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
+      <div className="modal-h"><h2 id={titleId}>{title}</h2><button type="button" aria-label={en.common.close} onClick={onClose}>×</button></div>
+      <form noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) onSubmit() }}>
+        <div className="modal-b">{children}</div>
+        <div className="modal-f">
+          <span className={messageTone === 'warn' ? 'msg warn' : 'msg'} role="alert">{message}</span>
+          <button type="button" className="btn" onClick={onClose}>{en.common.cancel}</button>
+          <button type="submit" className={danger ? 'btn danger' : 'btn primary'} disabled={busy}>{busy ? en.forms.save : submitLabel}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+/** Amount typed in rupees ("48500" or "48,500.50") to cents. Returns 0 when empty or invalid. */
+export function parseRupees(value: string) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value.replace(/,/g, '').trim())
+  if (!match) return 0
+  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+}
+
+/** Cents to the value an amount input shows: "48500" or "48500.50". */
+export function rupeesInput(cents: number) {
+  if (!cents) return ''
+  return cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)
+}

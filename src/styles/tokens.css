@@ -1,0 +1,49 @@
+/* Design tokens: docs/credit-book-design.md section 3. Components use only these variables.
+   Contrast fixes (WCAG AA, checked by src/design.test.ts) differ from the spec hex:
+   --muted #6b7385 -> #626a7c, --ok #2f855a -> #277650, --warn #b26a00 -> #a15f00, --bad #c2413a -> #bb3d36. */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f6; --line: #e4e7ed;
+  --fg: #1c2230; --muted: #626a7c;
+  --accent: #3b5bdb; --accent-strong: #2f4bc0; --accent-soft: #eceffd; --accent-fg: #ffffff;
+  --ok: #277650; --ok-soft: #e8f5ee;
+  --warn: #a15f00; --warn-soft: #fdf3e1;
+  --bad: #bb3d36; --bad-soft: #fcecea;
+  --info: #3b5bdb; --info-soft: #eceffd;
+  --neutral: #5b6477; --neutral-soft: #eef0f4;
+  --bar-a: #3b5bdb; --bar-b: #e8877e;
+  --shadow: 0 1px 2px rgba(28, 34, 48, .04), 0 6px 24px rgba(28, 34, 48, .05);
+  --shadow-modal: 0 20px 60px rgba(0, 0, 0, .25);
+  --scrim: rgba(10, 20, 17, .45);
+  --font-head: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-xs: 5px; --radius-sm: 8px; --radius-seg: 9px; --radius-md: 10px; --radius: 12px; --radius-lg: 14px; --radius-xl: 18px;
+  --control-h: 44px;
+  --content-max: 1320px;
+  --rail-w: 208px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151c; --surface: #191d26; --surface-2: #212633; --line: #2b3140;
+    --fg: #e6e9f0; --muted: #98a0b3;
+    --accent: #8ea2ff; --accent-strong: #a9b8ff; --accent-soft: #232a45; --accent-fg: #0e1220;
+    --ok: #6cc596; --ok-soft: #1a2e24; --warn: #e5b25c; --warn-soft: #342914;
+    --bad: #f08a82; --bad-soft: #3a1f1e; --info: #8ea2ff; --info-soft: #232a45;
+    --neutral: #aab2c3; --neutral-soft: #262b37;
+    --bar-a: #8ea2ff; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #12151c; --surface: #191d26; --surface-2: #212633; --line: #2b3140;
+  --fg: #e6e9f0; --muted: #98a0b3;
+  --accent: #8ea2ff; --accent-strong: #a9b8ff; --accent-soft: #232a45; --accent-fg: #0e1220;
+  --ok: #6cc596; --ok-soft: #1a2e24; --warn: #e5b25c; --warn-soft: #342914;
+  --bad: #f08a82; --bad-soft: #3a1f1e; --info: #8ea2ff; --info-soft: #232a45;
+  --neutral: #aab2c3; --neutral-soft: #262b37;
+  --bar-a: #8ea2ff; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  color-scheme: dark;
+}

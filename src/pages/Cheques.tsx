@@ -1,0 +1,72 @@
+import { Fragment } from 'react'
+import { Link } from 'react-router'
+import { Co, DateText, Pill } from '../components/ui'
+import { formatMoney, formatShortDate } from '../format'
+import { en } from '../i18n/en'
+import { daysBetween, inCompany, type Payment } from '../model'
+import { useCompany } from '../shell/company'
+import { useWorkspace, type ChequeTab } from '../shell/workspace'
+import { useStore } from '../store'
+import { ChequeActions } from './ChequeActions'
+
+const t = en.cheques
+const tabs: ChequeTab[] = ['Received', 'Deposited', 'Cleared', 'Bounced', 'All']
+
+/** Prototype vCheques(). */
+export function Cheques() {
+  const store = useStore()
+  const { company } = useCompany()
+  const { chequeTab, setChequeTab } = useWorkspace()
+  const cheques = store.ledger.payments.filter((payment) => payment.cheque && inCompany(company)(payment))
+  const byDate = (a: Payment, b: Payment) => (a.cheque!.date < b.cheque!.date ? -1 : a.cheque!.date > b.cheque!.date ? 1 : 0)
+  const list = cheques.filter((payment) => chequeTab === 'All' || payment.cheque!.status === chequeTab)
+    .sort((a, b) => (chequeTab === 'Received' ? byDate(a, b) : byDate(b, a)))
+  const c = t.columns
+
+  return <>
+    <div className="page-head"><div><h1>{t.title}</h1><p>{t.subtitle}</p></div></div>
+    <section className="panel" aria-label={t.title}>
+      <div className="toolbar">
+        <div className="chips">{tabs.map((tab) =>
+          <button key={tab} type="button" className={chequeTab === tab ? 'chip on' : 'chip'} aria-pressed={chequeTab === tab} onClick={() => setChequeTab(tab)}>
+            {t.tabs[tab]}<b>{tab === 'All' ? cheques.length : cheques.filter((payment) => payment.cheque!.status === tab).length}</b>
+          </button>)}</div>
+        <span className="tag" style={{ marginLeft: 'auto' }}>{t.inView(formatMoney(list.reduce((sum, payment) => sum + payment.amount, 0)))}</span>
+      </div>
+      {list.length ? <div className="tbl-wrap"><table>
+        <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.customer}</th><th>{c.company}</th><th>{c.bills}</th><th className="r">{c.amount}</th><th>{c.status}</th><th /></tr></thead>
+        <tbody>{list.map((payment) => {
+          const cheque = payment.cheque!
+          const shop = store.ledger.customers.find((item) => item.id === payment.customer)
+          return <tr key={payment.id}>
+            <td className="wrap"><DateText value={cheque.date} /><span className="sub"><ChequeNote payment={payment} today={store.today} /></span></td>
+            <td className="mono">{cheque.no}<span className="sub" style={{ fontWeight: 400 }}>{cheque.bank}</span></td>
+            <td className="wrap">{shop?.name}<span className="sub">{shop?.town}</span></td>
+            <td><Co name={payment.company} /></td>
+            <td>{payment.alloc.map((item, index) => {
+              const bill = store.ledger.bills.find((other) => other.ref === item.bill)
+              return <Fragment key={item.bill}>{index > 0 && ', '}<Link to={`/bills/${encodeURIComponent(item.bill)}`}>{bill?.no ?? item.bill}</Link></Fragment>
+            })}</td>
+            <td className="r mono">{formatMoney(payment.amount)}</td>
+            <td><Pill status={cheque.status} /></td>
+            <td className="r"><ChequeActions payment={payment} /></td>
+          </tr>
+        })}</tbody>
+      </table></div> : <div className="empty">{t.empty}</div>}
+    </section>
+  </>
+}
+
+function ChequeNote({ payment, today }: { payment: Payment; today: string }) {
+  const cheque = payment.cheque!
+  if (cheque.status === 'Received') {
+    if (!cheque.date) return null
+    const days = daysBetween(cheque.date, today)
+    if (days > 0) return <>{days === 1 ? t.tomorrow : t.inDays(days)}</>
+    if (days === 0) return <span className="tag warn">{t.today}</span>
+    return <span className="tag bad">{t.readyAgo(-days)}</span>
+  }
+  if (cheque.status === 'Deposited') return cheque.deposited ? <>{t.depositedOn(formatShortDate(cheque.deposited))}</> : null
+  if (cheque.status === 'Cleared') return cheque.cleared ? <>{t.clearedOn(formatShortDate(cheque.cleared))}</> : null
+  return <span className="tag bad">{t.bouncedOn(cheque.reason ?? '', formatShortDate(cheque.bounced))}</span>
+}
