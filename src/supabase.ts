@@ -31,3 +31,31 @@ export async function saveCashPayment(payment: import('./cash').CashPayment): Pr
   if (error || typeof data !== 'string') throw new Error('Could not confirm the payment. Retry with the same details to avoid a duplicate.')
   return data
 }
+
+export async function loadCatalog(): Promise<import('./catalog').Catalog> {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { data, error } = await client.rpc('credit_book_catalog')
+  if (error) throw error
+  return data
+}
+
+export async function addCustomer(customer: import('./catalog').CustomerInput) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('add_customer', {
+    shop_name: customer.shop, town: customer.town, owner_name: customer.ownerName,
+    phone: customer.phone, route: customer.route, company_ids: customer.companyIds,
+    credit_limit: customer.creditLimit, credit_period: customer.creditPeriod,
+  })
+  if (error) throw new Error(error.code === '23505' ? 'A shop with this name and town already exists.' : 'Could not add the shop. Check the shop details and your staff access.')
+}
+
+export async function addBill(bill: import('./catalog').BillInput): Promise<string> {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { data, error } = await client.rpc('add_bill', {
+    shop_id: bill.customerId, supplier_id: bill.companyId, printed_number: bill.billNo,
+    issued_on: bill.billDate, amount_minor: bill.amount, credit_period: bill.creditPeriod,
+  })
+  if (error) throw new Error(error.code === '23505' && error.message.startsWith('Printed bill number')
+    ? error.message : 'Could not add the bill. Check the bill details and your staff access.')
+  return data
+}
