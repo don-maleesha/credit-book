@@ -1,0 +1,91 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { DateText, Pill } from '../components/ui'
+import { CancelBillForm } from '../forms/ConfirmForms'
+import { formatDate, formatMoney } from '../format'
+import { en } from '../i18n/en'
+import { useWorkspace } from '../shell/workspace'
+import { useStore } from '../store'
+import { ChequeActions } from './ChequeActions'
+import { NotFound } from './NotFound'
+
+const t = en.bill
+
+/** Prototype vBill(). The title uses the printed number, with the system reference beside it (SRS). */
+export function BillPage() {
+  const { ref = '' } = useParams()
+  const store = useStore()
+  const workspace = useWorkspace()
+  const [cancelling, setCancelling] = useState(false)
+  const bill = store.ledger.bills.find((item) => item.ref === ref)
+  const customer = bill && store.ledger.customers.find((item) => item.id === bill.customer)
+  if (!bill || !customer) return <NotFound />
+
+  type Event = { d: string | null; text: string; note: string; tone: string }
+  const events: Event[] = [{ d: bill.date, text: t.issued(formatMoney(bill.amount)), note: t.issuedNote(bill.company, customer.days), tone: 'acc' }]
+  for (const { p, amount } of bill.pays) {
+    if (!p.cheque) { events.push({ d: p.date, text: t.cashReceived(formatMoney(amount)), note: t.receipt(p.id), tone: 'ok' }); continue }
+    const cheque = p.cheque
+    events.push({ d: p.date, text: t.chequeReceived(formatMoney(amount)), note: t.chequeNote(cheque.bank, cheque.no, formatDate(cheque.date)), tone: 'warn' })
+    if (cheque.deposited) events.push({ d: cheque.deposited, text: t.chequeDeposited, note: t.chequeNo(cheque.no), tone: 'warn' })
+    if (cheque.cleared) events.push({ d: cheque.cleared, text: t.chequeCleared, note: t.chequeNo(cheque.no), tone: 'ok' })
+    if (cheque.status === 'Bounced') events.push({ d: cheque.bounced ?? null, text: t.chequeBounced(formatMoney(amount)), note: cheque.reason ?? '', tone: 'bad' })
+  }
+  if (bill.balance > 0 && bill.late > 0) events.push({ d: bill.due, text: t.duePassed, note: t.daysAgo(bill.late), tone: 'bad' })
+  if (bill.cancelled) events.push({ d: bill.cancelled.on, text: t.cancelled, note: bill.cancelled.reason, tone: 'bad' })
+  events.sort((a, b) => ((a.d ?? '') < (b.d ?? '') ? -1 : (a.d ?? '') > (b.d ?? '') ? 1 : 0))
+
+  return <>
+    <div className="crumb"><Link to="/bills">{en.nav.bills}</Link> / {bill.no}</div>
+    <div className="page-head">
+      <div><h1 style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>{t.title(bill.no)} <Pill status={bill.status} />
+        <span className="tag" style={{ fontFamily: 'var(--font-body)', fontWeight: 500, letterSpacing: 0 }}>{bill.ref}</span></h1>
+        <p><Link to={`/customers/${encodeURIComponent(customer.id)}`}>{customer.name}</Link>, {customer.town} · {bill.company}</p></div>
+      <span className="btn-row">
+        {store.can.cancelBill && store.user.isOwner && bill.status !== 'Cancelled' &&
+          <button type="button" className="btn danger" onClick={() => setCancelling(true)}>{t.cancel}</button>}
+        {bill.balance > 0 && <button type="button" className="btn primary" onClick={() => workspace.openPayment({ bill: bill.ref })}>{en.common.recordPayment}</button>}
+      </span>
+    </div>
+    <div className="grid2">
+      <section className="panel"><div className="panel-h"><h2>{t.amounts}</h2></div><div className="panel-b">
+        <div className="sum">
+          <div><div className="k">{t.billAmount}</div><div className="v">{formatMoney(bill.amount)}</div></div>
+          <div><div className="k">{t.received}</div><div className="v" style={{ color: 'var(--ok)' }}>{formatMoney(bill.paid)}</div></div>
+          <div><div className="k">{t.balance}</div><div className="v" style={{ color: bill.balance ? 'var(--bad)' : 'var(--fg)' }}>{formatMoney(bill.balance)}</div></div>
+        </div>
+        <div className="prog" role="img" aria-label={t.progress}>
+          <i className="c" style={{ width: `${bill.cleared / bill.amount * 100}%` }} />
+          <i className="q" style={{ width: `${bill.clearing / bill.amount * 100}%` }} />
+        </div>
+        <div className="legend" style={{ marginTop: 8 }}>
+          <span><i style={{ background: 'var(--ok)' }} />{t.cashCleared} {formatMoney(bill.cleared)}</span>
+          <span><i style={{ background: 'var(--warn)' }} />{t.notCleared} {formatMoney(bill.clearing)}</span>
+        </div>
+        <dl className="meta" style={{ margin: '20px 0 0' }}>
+          <div><dt>{t.billDate}</dt><dd>{formatDate(bill.date)}</dd></div><div><dt>{t.dueDate}</dt><dd>{formatDate(bill.due)}</dd></div>
+          <div><dt>{t.creditPeriod}</dt><dd>{t.days(customer.days)}</dd></div><div><dt>{t.route}</dt><dd>{customer.route}</dd></div>
+          <div><dt>{t.owner}</dt><dd>{customer.owner}</dd></div><div><dt>{t.phone}</dt><dd>{customer.phone}</dd></div>
+        </dl>
+      </div></section>
+      <section className="panel"><div className="panel-h"><h2>{t.history}</h2></div><div className="panel-b">
+        <ul className="timeline">{events.map((event, index) =>
+          <li key={index}><span className={`dot ${event.tone}`} /><div>{event.text}<small><DateText value={event.d} /> · {event.note}</small></div></li>)}</ul>
+      </div></section>
+    </div>
+    <section className="panel"><div className="panel-h"><h2>{t.payments}</h2></div>
+      {bill.pays.length ? <div className="tbl-wrap"><table>
+        <thead><tr><th>{t.columns.on}</th><th>{t.columns.method}</th><th>{t.columns.reference}</th><th className="r">{t.columns.amount}</th><th>{t.columns.status}</th><th /></tr></thead>
+        <tbody>{bill.pays.map(({ p, amount }, index) => <tr key={p.id + index}>
+          <td><DateText value={p.date} /></td>
+          <td>{p.method === 'Cash' ? en.payment.cash : en.payment.cheque}</td>
+          <td>{p.cheque ? <>{p.cheque.bank} · {t.chequeNo(p.cheque.no)}<span className="sub">{t.chequeDate(formatDate(p.cheque.date))}</span></> : t.receipt(p.id)}</td>
+          <td className="r mono">{formatMoney(amount)}</td>
+          <td>{p.cheque ? <Pill status={p.cheque.status} /> : <span className="tag">{t.cash}</span>}</td>
+          <td className="r"><ChequeActions payment={p} /></td>
+        </tr>)}</tbody>
+      </table></div> : <div className="empty">{t.nothingYet}</div>}
+    </section>
+    {cancelling && <CancelBillForm bill={bill} shop={customer.name} onClose={() => setCancelling(false)} />}
+  </>
+}

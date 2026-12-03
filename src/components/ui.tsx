@@ -1,77 +1,13 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { formatDate, formatMoney } from '../format'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
+import { formatDate } from '../format'
 import { en } from '../i18n/en'
-import { Icon, type IconName } from './Icon'
+import type { Bill, Customer } from '../model'
 
-/* ---------- Text ---------- */
+export type Status = 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled' | 'In hand' | 'Deposited' | 'Cleared' | 'Bounced'
+type Tone = 'ok' | 'info' | 'neutral' | 'warn' | 'bad'
 
-export function MoneyText({ value, className }: { value: number; className?: string }) {
-  return <span className={['money', className].filter(Boolean).join(' ')}>{formatMoney(value)}</span>
-}
-
-export function DateText({ value }: { value: string | null | undefined }) {
-  if (!value) return null
-  return <time dateTime={value}>{formatDate(value)}</time>
-}
-
-/* ---------- Buttons ---------- */
-
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'default' | 'primary' | 'danger' | 'ghost'
-  size?: 'default' | 'big'
-  icon?: IconName
-}
-
-export function Button({ variant = 'default', size = 'default', icon, className, children, type = 'button', ...rest }: ButtonProps) {
-  const classes = ['btn', variant !== 'default' && variant, size === 'big' && 'big', className].filter(Boolean).join(' ')
-  return <button type={type} className={classes} {...rest}>{icon && <Icon name={icon} />}{children}</button>
-}
-
-/* ---------- KPI tile ---------- */
-
-export function KpiTile({ label, value, sub, tone }: {
-  label: string
-  value: ReactNode
-  sub?: ReactNode
-  tone?: 'bad' | 'warn'
-}) {
-  return <div className={['kpi', tone].filter(Boolean).join(' ')}>
-    <span className="kpi-label">{label}</span>
-    <span className="kpi-value">{value}</span>
-    {sub && <span className="kpi-sub">{sub}</span>}
-  </div>
-}
-
-/* ---------- Panel ---------- */
-
-export function Panel({ title, titleId, viewAll, actions, children, className }: {
-  title?: string
-  titleId?: string
-  viewAll?: string
-  actions?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
-  return <section className={['panel', className].filter(Boolean).join(' ')} aria-labelledby={title ? titleId : undefined}>
-    {(title || actions || viewAll) && <div className="panel-h">
-      {title && <h2 id={titleId}>{title}</h2>}
-      {actions}
-      {viewAll && <Link to={viewAll}>{en.common.viewAll} ›</Link>}
-    </div>}
-    {children}
-  </section>
-}
-
-/* ---------- Status pill (UX-5: colour plus a word, never colour alone) ---------- */
-
-export type Status =
-  | 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled'
-  | 'In hand' | 'Deposited' | 'Cleared' | 'Bounced'
-
-export type Tone = 'ok' | 'info' | 'neutral' | 'warn' | 'bad'
-
-// Design spec section 3.3. A cancelled bill uses the grey pill; its table row is struck through (BR-6).
+// Design spec 3.3 (SRS UX-5): Pending and In hand are grey, Partly paid is blue.
 const statusTones: Record<Status, Tone> = {
   Paid: 'ok', Cleared: 'ok',
   'Partly paid': 'info',
@@ -84,83 +20,105 @@ export function statusTone(status: Status): Tone {
   return statusTones[status]
 }
 
-export function StatusPill({ status }: { status: Status }) {
-  return <span className={`pill ${statusTone(status)}`}>{status}</span>
+// The prototype's pill class names.
+const pillClass: Record<string, string> = {
+  Paid: 'p-paid', 'Partly paid': 'p-partly', Pending: 'p-pending', Overdue: 'p-overdue', Cancelled: 'p-cancelled',
+  Received: 'p-received', Deposited: 'p-deposited', Cleared: 'p-cleared', Bounced: 'p-bounced',
 }
 
-/** FR-32 reminder tag. Pass `companies` when the flag covers only some of the shop's companies. */
-export function BlacklistedTag({ companies }: { companies?: string[] }) {
-  const text = companies?.length ? `${en.status.blacklisted}: ${companies.join(', ')}` : en.status.blacklisted
-  return <span className="blacklisted">{text}</span>
+/** Status pill. Cheques stored as Received show "In hand". */
+export function Pill({ status }: { status: string }) {
+  return <span className={`pill ${pillClass[status]}`}>{en.status[status] ?? status}</span>
 }
 
-/* ---------- Company chip (plain text, no logos) ---------- */
-
-export function CompanyChip({ name }: { name: string }) {
+export function Co({ name }: { name: string }) {
   return <span className="co">{name}</span>
 }
 
-export function CompanyChips({ names }: { names: string[] }) {
-  return <span className="co-list">{names.map((name) => <CompanyChip key={name} name={name} />)}</span>
+export function CoChips({ names }: { names: string[] }) {
+  return <span className="cos-list">{names.map((name) => <Co key={name} name={name} />)}</span>
 }
 
-/* ---------- Table ---------- */
-
-/** A table that scrolls inside its own box, never the page (layout rule for phones). */
-export function Table({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
-    <table>{children}</table>
-  </div>
+/** FR-32 reminder tag. It never blocks anything. */
+export function Blacklisted({ customer, reason }: { customer: Customer; reason?: boolean }) {
+  if (!customer.blacklist) return null
+  const companies = customer.blacklist.companies?.length ? `: ${customer.blacklist.companies.join(', ')}` : ''
+  return <span className="blacklisted">{en.common.blacklisted}{companies}{reason ? ` · ${customer.blacklist.reason}` : ''}</span>
 }
 
-/** A table row that opens a page on click or Enter (spec section 8). Put a real link in the first cell too. */
-export function LinkRow({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+/** The small note under a due date (prototype lateTag). */
+export function LateTag({ bill }: { bill: Bill }) {
+  if (bill.status === 'Cancelled') return null
+  if (bill.balance <= 0) return bill.clearing > 0 ? <span className="tag warn">{en.common.chequeNotCleared}</span> : null
+  if (bill.late > 0) return <span className="tag bad">{en.common.daysOverdue(bill.late)}</span>
+  if (bill.late === 0) return <span className="tag warn">{en.common.dueToday}</span>
+  return <span className="tag">{en.common.dueIn(-bill.late)}</span>
+}
+
+export const Dash = () => <span className="tag">{en.common.none}</span>
+
+export function DateText({ value }: { value: string | null | undefined }) {
+  return <>{value ? formatDate(value) : en.common.none}</>
+}
+
+/** Table row that opens a page on click or Enter, like the prototype's data-go rows. */
+export function GoRow({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
   const navigate = useNavigate()
-  return <tr className={['link', className].filter(Boolean).join(' ')} tabIndex={0}
-    onClick={(event) => { if (!(event.target as HTMLElement).closest('a, button, input, label')) navigate(to) }}
+  return <tr className={className ? `go ${className}` : 'go'} tabIndex={0}
+    onClick={(event) => { if (!(event.target as HTMLElement).closest('a,button,input,label')) navigate(to) }}
     onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) navigate(to) }}>
     {children}
   </tr>
 }
 
-/* ---------- Filter chips ---------- */
-
-export type ChipOption<T extends string> = { value: T; label: string; count?: number }
-
-export function Chips<T extends string>({ label, options, value, onChange }: {
-  label: string
-  options: ChipOption<T>[]
-  value: T
-  onChange: (value: T) => void
+/** Prototype modal: scrim, 620px card, header with ×, form body and footer. Esc and the scrim close it. */
+export function Modal({ title, titleId, onClose, onSubmit, message, messageTone, submitLabel, busy, children, danger, focus }: {
+  title: string
+  titleId: string
+  onClose: () => void
+  onSubmit: () => void
+  message?: string
+  messageTone?: 'bad' | 'warn'
+  submitLabel: string
+  busy?: boolean
+  danger?: boolean
+  /** Id of the field that gets focus on open, as in the prototype; defaults to the first field. */
+  focus?: string
+  children: ReactNode
 }) {
-  return <div className="chips" role="group" aria-label={label}>
-    {options.map((option) => <button key={option.value} type="button" className="chip"
-      aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
-      {option.label}{option.count !== undefined && <b>{option.count}</b>}
-    </button>)}
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    (focus ? document.getElementById(focus) : box.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([readonly]),select,textarea'))?.focus()
+    return () => opener?.focus()
+  }, [focus])
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape') onClose()
+  }
+  return <div className="scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }} onKeyDown={onKeyDown}>
+    <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
+      <div className="modal-h"><h2 id={titleId}>{title}</h2><button type="button" aria-label={en.common.close} onClick={onClose}>×</button></div>
+      <form noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) onSubmit() }}>
+        <div className="modal-b">{children}</div>
+        <div className="modal-f">
+          <span className={messageTone === 'warn' ? 'msg warn' : 'msg'} role="alert">{message}</span>
+          <button type="button" className="btn" onClick={onClose}>{en.common.cancel}</button>
+          <button type="submit" className={danger ? 'btn danger' : 'btn primary'} disabled={busy}>{busy ? en.forms.save : submitLabel}</button>
+        </div>
+      </form>
+    </div>
   </div>
 }
 
-/* ---------- Search box ---------- */
-
-export function SearchBox({ label, value, onChange, placeholder }: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  placeholder?: string
-}) {
-  return <label className="search">
-    <span className="visually-hidden">{label}</span>
-    <input type="search" value={value} placeholder={placeholder ?? label} autoComplete="off"
-      onChange={(event) => onChange(event.target.value)} />
-  </label>
+/** Amount typed in rupees ("48500" or "48,500.50") to cents. Returns 0 when empty or invalid. */
+export function parseRupees(value: string) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value.replace(/,/g, '').trim())
+  if (!match) return 0
+  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
 }
 
-/* ---------- Placeholder for pages not built yet ---------- */
-
-export function ComingSoon({ title }: { title: string }) {
-  return <div className="page">
-    <div className="page-head"><h1>{title}</h1></div>
-    <Panel><p className="empty">{en.common.comingSoon}</p></Panel>
-  </div>
+/** Cents to the value an amount input shows: "48500" or "48500.50". */
+export function rupeesInput(cents: number) {
+  if (!cents) return ''
+  return cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)
 }
