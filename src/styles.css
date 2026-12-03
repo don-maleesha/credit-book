@@ -31,3 +31,10 @@ form { display: grid; gap: 1rem; margin-top: 1rem; }
 .bill-choice { display: flex; align-items: center; flex-wrap: wrap; }
 .bill-choice strong { margin-left: auto; }
 .payment-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.entry-actions { margin-top: 1rem; }
+.cash-payment input:not([type=checkbox]), .cash-payment select, .payment-actions button { min-height: 44px; box-sizing: border-box; }
+.shops { margin-top: 1rem; }
+.shops label { max-width: 24rem; }
+.shops input { min-height: 44px; box-sizing: border-box; }
+.shops li + li { margin-top: .5rem; }

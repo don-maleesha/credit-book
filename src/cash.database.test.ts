@@ -92,4 +92,30 @@ describe('cash payments against PostgreSQL demo records', () => {
     await db.query(record, input)
     await expect(db.query(record, [...input.slice(0, 4), 100, demoDate])).rejects.toMatchObject({ code: '22023' })
   })
+
+  it('creates shops and bills with role checks, company membership and unique printed numbers', async () => {
+    const addShop = 'select public.add_customer($1, $2, $3, $4, $5, $6, $7, $8) as id'
+    const addBill = 'select public.add_bill($1, $2, $3, $4, $5, $6) as reference'
+    const shop = ['Demo Corner', 'Kandy', '', '', 'Town', [1, 2], 0, 30]
+    await expect(db.query(addShop, [...shop.slice(0, 6), 100_000, 30])).rejects.toMatchObject({ code: '42501' })
+    const { rows: shops } = await db.query<{ id: number }>(addShop, shop)
+    const id = shops[0].id
+    await expect(db.query(addShop, ['demo corner', 'KANDY', ...shop.slice(2)])).rejects.toMatchObject({ code: '23505' })
+    const { rows: otherShops } = await db.query<{ id: number }>(addShop, ['Demo Corner', 'Matale', ...shop.slice(2)])
+    const bill = [id, 1, '0018', demoDate, 50_000, 30]
+    const first = await db.query<{ reference: string }>(addBill, bill)
+    const reference = first.rows[0].reference
+    expect(reference).toMatch(/^BL-\d{6}$/)
+    await expect(db.query(addBill, bill)).rejects.toMatchObject({ code: '23505', message: expect.stringContaining(reference) })
+    await expect(db.query(addBill, [id, 3, ...bill.slice(2)])).rejects.toMatchObject({ code: '22023' })
+    await expect(db.query(addBill, [id, 2, ...bill.slice(2)])).resolves.toBeDefined()
+    const other = await db.query<{ reference: string }>(addBill, [otherShops[0].id, 1, '0019', ...bill.slice(3)])
+
+    const { rows } = await db.query<{ snapshot: Snapshot }>('select public.credit_book_dashboard() as snapshot')
+    expect(rows[0].snapshot.bills.find((item) => item.reference === reference)).toMatchObject({
+      billNo: '0018', customerId: id, billDate: demoDate, dueDate: '2026-12-28',
+    })
+    await expect(db.query(record, [request, 'Demo Corner', 'Raigam', [reference, other.rows[0].reference], 100, demoDate]))
+      .rejects.toMatchObject({ code: '22023' })
+  })
 })

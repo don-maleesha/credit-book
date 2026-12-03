@@ -1,8 +1,10 @@
 export const companies = ['Raigam', 'Wijaya Products', 'Prima', 'Samahan'] as const
-export type Company = typeof companies[number]
+export type Company = string
 
 export type Bill = {
   reference: string
+  billNo?: string | null
+  customerId?: number | null
   shop: string
   company: Company
   billDate: string
