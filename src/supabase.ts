@@ -4,8 +4,16 @@ import type { Allocation, Bill } from './ledger'
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
-export const client = url && key ? createClient(url, key) : null
+export const client = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null
 export const incompleteConfig = Boolean(url) !== Boolean(key)
+
+export async function signInWithGoogle(origin: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  return client.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: new URL('/', origin).href, queryParams: { prompt: 'select_account' } },
+  })
+}
 
 export type Snapshot = { bills: Bill[]; allocations: Allocation[] }
 

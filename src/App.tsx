@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router'
 import type { Session } from '@supabase/supabase-js'
 import type { Catalog } from './catalog'
@@ -17,7 +17,7 @@ import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
 import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
-import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, type Snapshot } from './supabase'
+import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, signInWithGoogle, type Snapshot } from './supabase'
 
 /** The signed-in (or demo) app: shell, menu and pages. */
 function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void }) {
@@ -48,14 +48,16 @@ function DemoApp() {
 // The staff member's name and the distributor's name come from Settings in step 3; until then the sign-in email is shown.
 function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   const [snapshot, setSnapshot] = useState<Snapshot & { catalog: Catalog }>()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'access' | 'load'>()
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let current = true
     Promise.all([loadDashboard(), loadCatalog()]).then(
       ([data, catalog]) => { if (current) setSnapshot({ ...data, catalog }) },
-      () => { if (current) setFailed(true) },
+      (error: unknown) => {
+        if (current) setFailed(typeof error === 'object' && error !== null && 'code' in error && error.code === '42501' ? 'access' : 'load')
+      },
     )
     return () => { current = false }
   }, [attempt])
@@ -94,8 +96,9 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
   }, [snapshot, today, userName, refresh])
 
   if (failed) return <CenteredMessage>
-    <p role="alert">{en.app.loadFailed}</p>
-    <button className="btn primary" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>{en.app.retry}</button>
+    <p role="alert">{failed === 'access' ? en.signIn.staffOnly : en.app.loadFailed}</p>
+    {failed === 'load' && <button className="btn primary" onClick={() => { setFailed(undefined); setAttempt(attempt + 1) }}>{en.app.retry}</button>}
+    <button className="btn" onClick={onSignOut}>{en.topbar.signOut}</button>
   </CenteredMessage>
   if (!store) return <CenteredMessage><p role="status">{en.app.loading}</p></CenteredMessage>
   return <Workspace store={store} onSignOut={onSignOut} />
@@ -106,23 +109,24 @@ function CenteredMessage({ children }: { children: ReactNode }) {
 }
 
 function SignIn() {
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(() => {
+    const { search, hash } = window.location
+    return [search, hash.slice(1)].some((value) => new URLSearchParams(value).has('error')) ? en.signIn.failed : ''
+  })
   const [pending, setPending] = useState(false)
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!client || pending) return
-    const form = new FormData(event.currentTarget)
+  async function signIn() {
+    if (pending) return
     setPending(true)
     setMessage('')
     try {
-      const { error } = await client.auth.signInWithPassword({
-        email: String(form.get('email')), password: String(form.get('password')),
-      })
-      if (error) setMessage(en.signIn.failed)
+      const { error } = await signInWithGoogle(window.location.origin)
+      if (error) {
+        setMessage(en.signIn.failed)
+        setPending(false)
+      }
     } catch {
       setMessage(en.signIn.offline)
-    } finally {
       setPending(false)
     }
   }
@@ -131,14 +135,9 @@ function SignIn() {
     <section className="panel sign-in" aria-labelledby="sign-in-heading">
       <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b></div></div>
       <h1 id="sign-in-heading">{en.signIn.title}</h1>
-      <form onSubmit={signIn}>
-        <div className="field"><label htmlFor="sign-in-email">{en.signIn.email}</label>
-          <input id="sign-in-email" required name="email" type="email" autoComplete="username" /></div>
-        <div className="field"><label htmlFor="sign-in-password">{en.signIn.password}</label>
-          <input id="sign-in-password" required name="password" type="password" autoComplete="current-password" /></div>
-        <button className="btn primary" disabled={pending}>{pending ? en.signIn.pending : en.signIn.submit}</button>
-        {message && <p className="error" role="alert">{message}</p>}
-      </form>
+      <p>{en.signIn.hint}</p>
+      <button type="button" className="btn primary" disabled={pending} onClick={signIn}>{pending ? en.signIn.pending : en.signIn.submit}</button>
+      {message && <p className="error" role="alert">{message}</p>}
     </section>
   </main>
 }

@@ -40,11 +40,11 @@ export const en = {
   },
   signIn: {
     title: 'Staff sign-in',
-    email: 'Email',
-    password: 'Password',
-    submit: 'Sign in',
-    pending: 'Signing in…',
-    failed: 'Sign-in failed. Check your email and password and try again.',
+    hint: 'Use the Google account registered for your staff access.',
+    submit: 'Continue with Google',
+    pending: 'Opening Google…',
+    failed: 'Google sign-in could not be completed. Try again.',
+    staffOnly: 'This Google account does not have staff access. Ask the owner to grant access or sign out to switch accounts.',
     offline: 'Could not reach the sign-in service. Check the internet connection and try again.',
   },
   common: {
