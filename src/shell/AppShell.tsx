@@ -10,7 +10,7 @@ import { useCompany } from './company'
 
 type MenuItem = { to: string; label: string; short?: string; icon: IconName }
 
-// Prototype NAV: five items (UX-1 allows 5 to 6).
+// Prototype NAV: five items, plus Settings for the owner (UX-1 allows 5 to 6).
 const menu: MenuItem[] = [
   { to: '/', label: en.nav.dashboard, icon: 'dashboard' },
   { to: '/bills', label: en.nav.bills, icon: 'bills' },
@@ -25,6 +25,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   const { company } = useCompany()
   const toast = useToast()
   const scoped = inCompany(company)
+  const items = store.user.isOwner ? [...menu, { to: '/settings', label: en.nav.settings, icon: 'settings' as const }] : menu
   const counts: Record<string, number> = {
     '/bills': store.ledger.bills.filter((bill) => scoped(bill) && bill.status === 'Overdue').length,
     '/cheques': store.ledger.payments.filter((payment) => scoped(payment) && payment.cheque?.status === 'Received'
@@ -41,7 +42,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
     <div className="app">
       <aside className="rail">
         <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b><small>{store.distributor}</small></div></div>
-        <nav className="nav" aria-label={en.nav.menu}>{menu.map((item) => link(item, false))}</nav>
+        <nav className="nav" aria-label={en.nav.menu}>{items.map((item) => link(item, false))}</nav>
         {store.demo
           ? <div className="proto">{en.app.demoNote}<br /><button type="button" onClick={() => { store.reset?.(); toast(en.app.demoResetDone) }}>{en.app.demoReset}</button></div>
           : <div className="rail-user"><span><b>{store.user.name}</b><br />{store.user.isOwner ? en.roles.owner : en.roles.clerk}</span>
@@ -50,7 +51,9 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
       <main style={{ minWidth: 0 }}>
         <div className="topbar">
           <div className="mobile-brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><b>{en.app.name}</b>
-            {onSignOut && <span className="mobile-links"><button type="button" className="btn sm" onClick={onSignOut}>{en.topbar.signOut}</button></span>}</div>
+            {(onSignOut || store.user.isOwner) && <span className="mobile-links">
+              {store.user.isOwner && <NavLink to="/settings" className="btn sm">{en.nav.settings}</NavLink>}
+              {onSignOut && <button type="button" className="btn sm" onClick={onSignOut}>{en.topbar.signOut}</button>}</span>}</div>
           <span className="lbl" id="coLabel">{en.topbar.company}</span>
           <CompanySwitcher />
           <span className="today">{en.topbar.today(formatDate(store.today))}</span>
@@ -58,6 +61,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
         <Outlet />
       </main>
     </div>
+    {/* Phones keep five tabs (six do not fit at 13px); the owner reaches Settings from the top bar. */}
     <nav className="tabbar" aria-label={en.nav.menu}>{menu.map((item) => link(item, true))}</nav>
   </>
 }

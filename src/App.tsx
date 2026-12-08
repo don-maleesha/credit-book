@@ -13,11 +13,15 @@ import { CustomerPage } from './pages/CustomerPage'
 import { Customers } from './pages/Customers'
 import { Dashboard } from './pages/Dashboard'
 import { NotFound } from './pages/NotFound'
+import { Settings } from './pages/Settings'
 import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
 import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
-import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, setBlacklist, updateCustomer, type Snapshot } from './supabase'
+import {
+  addBill, addCompany, addCustomer, client, incompleteConfig, loadCatalog, loadCompanies, loadDashboard, saveCashPayment,
+  setBlacklist, setCompanyActive, setCompanyOrder, updateCompany, updateCustomer, type Snapshot,
+} from './supabase'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
 // so the app opens straight to the dashboard. The real sign-in step comes at the end of the plan.
@@ -40,6 +44,7 @@ function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void 
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerPage />} />
             <Route path="ageing" element={<Ageing />} />
+            <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
@@ -111,6 +116,16 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
       },
       setCheque: unavailable,
       cancelBill: unavailable,
+      companyAdmin: {
+        async list() {
+          return (await loadCompanies()).map((company) => ({ id: String(company.id), name: company.name, prefix: company.billPrefix,
+            active: company.active, shops: company.shops, openBills: company.openBills }))
+        },
+        async add(name, prefix) { await addCompany(name, prefix); await refresh() },
+        async update(id, name, prefix) { await updateCompany(Number(id), name, prefix); await refresh() },
+        async reorder(ids) { await setCompanyOrder(ids.map(Number)); await refresh() },
+        async setActive(id, active) { await setCompanyActive(Number(id), active); await refresh() },
+      },
     }
   }, [snapshot, today, userName, refresh])
 
