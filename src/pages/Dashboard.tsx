@@ -1,6 +1,4 @@
-import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Icon } from '../components/Icon'
 import { formatDate, formatMoney } from '../format'
 import { en } from '../i18n/en'
 import { daysBetween, inCompany, initials, sumBalance } from '../model'
@@ -10,7 +8,7 @@ import { useStore } from '../store'
 
 const t = en.dashboard
 
-/** Prototype vDashboard(), with the four big actions of SRS UX-4. */
+/** Prototype vDashboard(), with its two header buttons (New bill, Record payment). */
 export function Dashboard() {
   const store = useStore()
   const { company, companies, setCompany } = useCompany()
@@ -54,9 +52,11 @@ export function Dashboard() {
   return <div className="dash">
     <div className="page-head hello" style={{ margin: 0 }}>
       <div><h1>{t.greeting(new Date().getHours())}</h1><p>{formatDate(today)} · {company || t.allCompanies(companies.length)}</p></div>
+      <span className="btn-row">
+        <button type="button" className="btn" onClick={() => workspace.openNewBill()}>{en.common.newBill}</button>
+        <button type="button" className="btn primary" onClick={() => workspace.openPayment()}>{en.common.recordPayment}</button>
+      </span>
     </div>
-
-    <BigActions readyCount={ready.length} />
 
     <section className="hero" aria-label={t.moneyToCollect}>
       <div className="hero-main">
@@ -113,40 +113,3 @@ export function Dashboard() {
   </div>
 }
 
-/** UX-4: New bill, Record payment, Cheques to deposit and Find a shop, each at least 56px tall. */
-function BigActions({ readyCount }: { readyCount: number }) {
-  const store = useStore()
-  const { company } = useCompany()
-  const workspace = useWorkspace()
-  const navigate = useNavigate()
-  const [finding, setFinding] = useState(false)
-  const [query, setQuery] = useState('')
-  const input = useRef<HTMLInputElement>(null)
-
-  const q = query.trim().toLowerCase()
-  const matches = q ? store.ledger.customers.filter((customer) => (!company || customer.companies.includes(company))
-    && [customer.name, customer.town, customer.route].some((value) => value.toLowerCase().includes(q))).slice(0, 8) : []
-
-  return <>
-    <div className="big-actions" role="group" aria-label={t.actions}>
-      <button type="button" className="btn primary" onClick={() => workspace.openNewBill()}><Icon name="plus" />{t.newBill}</button>
-      <button type="button" className="btn primary" onClick={() => workspace.openPayment()}><Icon name="plus" />{t.recordPayment}</button>
-      {store.can.cheques && <button type="button" className="btn" onClick={() => { workspace.setChequeTab('Received'); navigate('/cheques') }}>
-        <Icon name="cheques" />{t.chequesToDeposit}{readyCount > 0 && <span className="count">{readyCount}</span>}</button>}
-      <button type="button" className="btn" aria-expanded={finding} onClick={() => { setFinding(true); setTimeout(() => input.current?.focus()) }}>
-        <Icon name="search" />{t.findShop}</button>
-    </div>
-    {finding && <section className="panel finder">
-      <div className="toolbar"><input ref={input} className="search" type="search" placeholder={t.findShopLabel} aria-label={t.findShopLabel}
-        value={query} onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter' && matches[0]) navigate(`/customers/${encodeURIComponent(matches[0].id)}`) }} /></div>
-      {q && (matches.length ? <ul className="follow">{matches.map((customer) => {
-        const go = () => navigate(`/customers/${encodeURIComponent(customer.id)}`)
-        return <li key={customer.id} tabIndex={0} onClick={go} onKeyDown={(event) => { if (event.key === 'Enter') go() }}>
-          <span className="avatar" aria-hidden="true">{initials(customer.name)}</span>
-          <span className="who"><b>{customer.name}</b><span>{customer.town} · {customer.route} · {customer.phone}</span></span>
-        </li>
-      })}</ul> : <div className="empty">{t.findShopEmpty}</div>)}
-    </section>}
-  </>
-}

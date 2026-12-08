@@ -27,6 +27,9 @@ describe('cash payments against PostgreSQL demo records', () => {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     `)
     for (const path of Object.keys(migrations).sort()) await db.exec(migrations[path])
+    // Companies are entered by hand since 202612080002; the tests add their own (ids 1 to 4).
+    await db.exec(`insert into public.companies (id, name, bill_prefix) overriding system value values
+      (1, 'Raigam', 'RG'), (2, 'Wijaya Products', 'WP'), (3, 'Prima', 'PR'), (4, 'Samahan', 'SM')`)
     await db.query('insert into auth.users values ($1), ($2)', [staff, outsider])
     await db.query("insert into public.staff values ($1, 'clerk')", [staff])
     for (const bill of demoBills) {
@@ -58,6 +61,11 @@ describe('cash payments against PostgreSQL demo records', () => {
     const { bills, allocations } = rows[0].snapshot
     expect(summarize(bills, allocations, demoDate, 'Raigam').rows.map((bill) => [bill.reference, bill.balance]))
       .toEqual([['RG-1043', 0], ['RG-1048', 300_000]])
+    // Both pieces of the payment carry its reference and received date (migration 202612080001).
+    expect(allocations.filter((item) => item.paymentReference === first.rows[0].receipt)).toEqual([
+      { billReference: 'RG-1043', amount: 1_050_000, state: 'cash', paymentReference: first.rows[0].receipt, receivedOn: demoDate },
+      { billReference: 'RG-1048', amount: 50_000, state: 'cash', paymentReference: first.rows[0].receipt, receivedOn: demoDate },
+    ])
 
     await db.exec('reset role')
     const { rows: receipts } = await db.query(

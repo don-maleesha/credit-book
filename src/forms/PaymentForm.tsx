@@ -106,7 +106,7 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
         </select></div>
     </div>
     <div className="field"><span className="label" id="pMethod">{t.paidBy}</span>
-      <div className="seg" role="radiogroup" aria-labelledby="pMethod">
+      <div className="seg" role="radiogroup" aria-labelledby="pMethod" style={store.can.cheques ? undefined : { alignSelf: 'flex-start' }}>
         {(store.can.cheques ? ['Cash', 'Cheque'] as const : ['Cash'] as const).map((option) =>
           <button key={option} type="button" role="radio" aria-checked={method === option} className={method === option ? 'on' : undefined}
             onClick={() => setMethod(option)}>{option === 'Cash' ? t.cash : t.cheque}</button>)}

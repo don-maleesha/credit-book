@@ -13,7 +13,7 @@ export type Customer = {
   days: number
   companies: string[]
   /** FR-32: a reminder only, never blocks anything. */
-  blacklist?: { reason: string; companies?: string[] }
+  blacklist?: { reason: string; companies?: string[]; on?: string }
 }
 
 export type ChequeStatus = 'Received' | 'Deposited' | 'Cleared' | 'Bounced'
