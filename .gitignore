@@ -3,3 +3,5 @@ dist/
 .npm-cache/
 .env*
 !.env.example
+supabase/.branches/
+supabase/.temp/

@@ -1,24 +1,67 @@
 # Credit Book
 
-React, TypeScript and Vite for the frontend. Supabase handles PostgreSQL and staff authentication. The collections dashboard has a company filter, calculated bill balances, shop and bill entry, and a cash payment form. Demo changes last until the page reloads. Its demo fixtures contain fictitious shops and take effect when neither Supabase environment variable is set.
+React, TypeScript and Vite for the frontend. Supabase handles PostgreSQL and staff authentication. The collections dashboard has a company filter, calculated bill balances, shop and bill entry, and a cash payment form.
 
 ## Run locally
 
-Use Node.js 22.12 or newer in the Node 22 release line, then run:
+You need Node.js 22.12 or newer in the Node 22 line (`nvm use` reads `.nvmrc`) and Docker for the local database.
 
-```sh
-npm ci
-npm test
-npm run build
-npm run dev
-```
+1. Install and check:
+
+   ```sh
+   npm ci
+   npm test
+   npm run build
+   ```
+
+2. Start the local database. The first run downloads about 2 GB of Docker images.
+
+   ```sh
+   npx supabase start
+   ```
+
+   This applies every file in `supabase/migrations`, then `supabase/seed.sql`, which adds two test accounts:
+
+   | Email | Password | Role |
+   |---|---|---|
+   | `owner@test.local` | `test-owner-123` | owner |
+   | `clerk@test.local` | `test-clerk-123` | clerk |
+
+   Only the database, sign-in and API run. Studio, storage, realtime and the other extras are switched off in `supabase/config.jsonc`.
+
+3. Copy `.env.example` to `.env.local` and fill it in. `npx supabase status` prints the URL and key again.
+
+   ```sh
+   VITE_SUPABASE_URL=http://127.0.0.1:54321
+   VITE_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY printed by npx supabase start>
+   VITE_DEV_EMAIL=owner@test.local
+   VITE_DEV_PASSWORD=test-owner-123
+   ```
+
+   With `VITE_DEV_EMAIL` and `VITE_DEV_PASSWORD` set, `npm run dev` signs in with that account and opens straight on the dashboard. Use the clerk account to check what a clerk can do. Production builds ignore both and always show the sign-in screen.
+
+4. Run the app and open http://localhost:5173:
+
+   ```sh
+   npm run dev
+   ```
+
+Everyday database commands:
+
+- `npx supabase db reset` wipes your local data and reapplies the migrations and the seed. Run it after pulling a new migration.
+- `npx supabase stop` stops the database and keeps your data. `npx supabase start` brings it back.
+- To browse the tables, connect pgAdmin or another Postgres tool to `127.0.0.1`, port `54322`, database `postgres`, user `postgres`, password `postgres`.
+
+Each developer has their own local database. Share changes as migration files in git, never as database copies, and keep `.env.local` out of git. The local keys and test passwords are Supabase's standard local defaults; never put a real account in `seed.sql`.
+
+With both Supabase variables left empty, the app runs in test mode with no database: anything you add is lost on reload.
 
 ## Configure Supabase and Cloudflare Pages
 
-1. Create a Supabase project. Apply the SQL files in supabase/migrations in filename order to an empty project.
+1. Create a Supabase project. Apply the SQL files in supabase/migrations in filename order to an empty project, or link it and run `npx supabase db push`. Do not apply seed.sql to it.
 2. Disable public sign-ups in Supabase Auth. Provision users in Supabase, then add each user's Auth UUID to public.staff with the role owner or clerk. Both roles can add shops and bills and record cash payments. Only the owner can specify shop credit terms.
-3. Copy .env.example to .env.local and set the project URL and publishable key for local testing. Use only the publishable key in the browser.
-4. Connect the GitHub repo in Cloudflare Pages. Set the build command to npm run build and the output directory to dist. Set NODE_VERSION to 22 and configure both VITE_ variables. A deployment without either VITE_ variable serves the sample demo.
+3. Use only the publishable key in the browser, never the secret key.
+4. Connect the GitHub repo in Cloudflare Pages. Set the build command to npm run build and the output directory to dist. Set NODE_VERSION to 22 and configure both VITE_ variables. Do not set VITE_DEV_EMAIL or VITE_DEV_PASSWORD there. A deployment without the Supabase variables runs in test mode with no database.
 
 ## Working together
 
