@@ -20,7 +20,9 @@ export function NewCustomerForm({ onClose }: { onClose: () => void }) {
   const [phone, setPhone] = useState('')
   const [route, setRoute] = useState(store.routes[0] ?? '')
   const [companies, setCompanies] = useState<string[]>(scope ? [scope] : [])
-  const [limit, setLimit] = useState('250000')
+  // Only the owner sets credit terms (FR-8); a clerk's shop gets no limit and 30 days, which the database also enforces.
+  const canSetTerms = store.user.isOwner
+  const [limit, setLimit] = useState(canSetTerms ? '250000' : '0')
   const [days, setDays] = useState('30')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -70,11 +72,11 @@ export function NewCustomerForm({ onClose }: { onClose: () => void }) {
         <label key={item} className="chip"><input type="checkbox" checked={companies.includes(item)}
           onChange={(event) => setCompanies(event.target.checked ? [...companies, item] : companies.filter((other) => other !== item))} />{item}</label>)}</div>
       <span className="tag">{t.companiesHelp}</span></div>
-    <div className="frow">
+    {canSetTerms && <div className="frow">
       <div className="field"><label htmlFor="ncLimit">{t.limit}</label>
         <input id="ncLimit" type="number" min="0" step="1000" inputMode="decimal" value={limit} onChange={(event) => setLimit(event.target.value)} /></div>
       <div className="field"><label htmlFor="ncDays">{t.days}</label>
         <input id="ncDays" type="number" min="0" step="1" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></div>
-    </div>
+    </div>}
   </Modal>
 }
