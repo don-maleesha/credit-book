@@ -21,7 +21,7 @@ export function Customers() {
   return <>
     <div className="page-head"><div><h1>{t.title}</h1><p>{company ? t.subtitleCompany(rows.length, company) : t.subtitleAll}</p></div>
       <button type="button" className="btn primary" onClick={() => workspace.openNewCustomer()}>{en.common.newCustomer}</button></div>
-    <section className="panel" aria-label={t.title}><div className="tbl-wrap"><table>
+    <section className="panel" aria-label={t.title}>{rows.length === 0 ? <div className="empty">{en.app.noCustomers}</div> : <div className="tbl-wrap"><table>
       <thead><tr><th>{c.shop}</th><th>{c.companies}</th><th>{c.route}</th><th className="r">{c.outstanding}</th><th className="r">{c.overdue}</th><th>{c.oldest}</th><th>{c.used}</th></tr></thead>
       <tbody>{rows.map(({ customer, out, overdue, oldest, all }) => {
         const used = limitUsed(all, customer.limit)
@@ -37,6 +37,6 @@ export function Customers() {
             <span>{used}%</span></div><span className="sub">{t.of(formatMoney(all), formatMoney(customer.limit))}</span></td>
         </GoRow>
       })}</tbody>
-    </table></div></section>
+    </table></div>}</section>
   </>
 }

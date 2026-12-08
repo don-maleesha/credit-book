@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
-import { demoBanks, demoCompanies, demoCustomers, demoLedger, demoRoutes, demoToday } from './demoData'
+import { demoBanks, demoCompanies, demoRoutes } from './demoData'
+import { sriLankaDate } from './ledger'
 import { addDays, compute, type BillRecord, type ChequeStatus, type Customer, type Ledger, type Payment } from './model'
 import type { Catalog } from './catalog'
 import type { Snapshot } from './supabase'
@@ -57,22 +58,23 @@ function nextReference(bills: { ref: string }[]) {
   return 'BL-' + String(last + 1).padStart(6, '0')
 }
 
-function demoState() {
-  const customers = demoCustomers()
-  const { bills, payments, nextPayment } = demoLedger(customers)
-  return { customers, bills, payments, nextPayment }
+type DemoState = { customers: Customer[]; bills: BillRecord[]; payments: Payment[]; nextPayment: number }
+
+/** Test mode starts empty: add customers, bills and payments to try the whole flow. */
+function emptyState(): DemoState {
+  return { customers: [], bills: [], payments: [], nextPayment: 1 }
 }
 
-/** In-memory store with the prototype's sample data. Changes last until the page reloads. */
+/** In-memory test store with no data. Changes last until the page reloads. */
 export function useDemoStore(): Store {
-  const [state, setState] = useState(demoState)
-  const today = demoToday
+  const [state, setState] = useState(emptyState)
+  const today = sriLankaDate(new Date())
 
   return useMemo<Store>(() => {
     const ledger = compute(state.customers, state.bills, state.payments, today)
     return {
-      demo: true, today, distributor: 'Sample Distributors, Kurunegala',
-      user: { name: 'Sample data', isOwner: true },
+      demo: true, today, distributor: '',
+      user: { name: 'Test mode', isOwner: true },
       companies: demoCompanies, banks: demoBanks, routes: demoRoutes, ledger,
       can: { cheques: true, cancelBill: true },
       nextRef: nextReference(state.bills),
@@ -113,7 +115,7 @@ export function useDemoStore(): Store {
       async cancelBill(ref, reason) {
         setState((current) => ({ ...current, bills: current.bills.map((bill) => (bill.ref === ref ? { ...bill, cancelled: { reason, on: today } } : bill)) }))
       },
-      reset() { setState(demoState()) },
+      reset() { setState(emptyState()) },
     }
   }, [state, today])
 }

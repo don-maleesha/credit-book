@@ -9,9 +9,9 @@ export const en = {
   app: {
     name: 'Credit Book',
     mark: 'CB',
-    demoNote: 'Prototype with sample data. Payments and cheque updates you make here are kept only until you reload.',
-    demoReset: 'Reset sample data',
-    demoResetDone: 'Sample data reset',
+    demoNote: 'Test mode with no database. Everything you add is kept only until you reload.',
+    demoReset: 'Clear all data',
+    demoResetDone: 'All data cleared',
     loading: 'Loading…',
     loadFailed: 'Could not load the ledger. Check your connection and staff access, then try again.',
     retry: 'Try again',
@@ -19,6 +19,8 @@ export const en = {
     checkingSession: 'Checking your sign-in…',
     notFound: 'That page does not exist.',
     goHome: 'Go to the dashboard',
+    noCustomers: 'No customers yet. Add the first shop with + New customer.',
+    noAgeing: 'Nothing outstanding yet.',
   },
   nav: {
     dashboard: 'Dashboard',
