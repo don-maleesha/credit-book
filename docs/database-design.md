@@ -130,10 +130,142 @@ erDiagram
 
 ## Planned tables
 
-| Step | Table | Purpose |
-|---|---|---|
-| 5 | `credit_notes`, bill cancel and correction columns | reduce a bill's balance; cancel or correct with a reason (BR-6) |
-| 6 | payment columns, receipt sequence | RC- receipts, shop credit, reversal |
-| 7 | `cheques`, `cheque_events` | cheque number, bank, dates and each status change (BR-3, BR-7) |
-| 10 | `audit_log` | every create, edit, cancel, reversal and status change (FR-45) |
-| last | `profiles` (or more `staff` columns) | name, active flag, user management screen |
+A proposal from the SRS (section 5 and BR-1 to BR-7). Each step's migration may refine names and columns; this page is updated when it lands.
+
+![Credit Book planned tables](database-erd-planned.png)
+
+```mermaid
+erDiagram
+    BILLS ||--o{ CREDIT_NOTES : "reduced by"
+    BILLS ||--o{ ALLOCATIONS : "paid by"
+    PAYMENTS ||--o{ ALLOCATIONS : "split across"
+    PAYMENTS ||--o| CHEQUES : "paid by cheque"
+    CHEQUES ||--|{ CHEQUE_EVENTS : "history"
+    BANKS ||--o{ CHEQUES : "drawn on"
+    CHEQUES |o--o| CHEQUES : "re-deposit of"
+    CUSTOMER_COMPANIES ||--o{ PAYMENTS : "paid under"
+    IMPORT_BATCHES ||--o{ BILLS : "opening balance"
+    AUTH_USERS ||--o| STAFF : "has a role"
+    AUTH_USERS ||..o{ AUDIT_LOG : "user_id (no FK)"
+
+    AUDIT_LOG {
+        bigint id PK "step 5, append only"
+        timestamptz at "when"
+        uuid user_id "who"
+        text entity "bill, payment, cheque, customer, company"
+        text entity_id "for example BL-000123"
+        text action "create, edit, cancel, reverse, status"
+        jsonb before "null on create"
+        jsonb after
+        text reason "required for edit, cancel, reverse, undo"
+    }
+    CREDIT_NOTES {
+        text reference PK "step 5, CN-000001"
+        text bill_reference FK
+        int amount "cents, not more than the bill balance"
+        text reason "return or discount"
+        date issued_on
+        timestamptz cancelled_at "null unless cancelled"
+        uuid cancelled_by
+        text cancel_reason
+        timestamptz created_at
+        uuid created_by
+    }
+    BILLS {
+        text reference PK "existing"
+        text bill_no UK "existing; owner corrects with a reason"
+        timestamptz cancelled_at "step 5"
+        uuid cancelled_by "step 5"
+        text cancel_reason "step 5, required"
+        int import_batch_id FK "step 10, opening balances"
+        timestamptz created_at "step 5"
+        uuid created_by "step 5"
+        timestamptz updated_at "step 5"
+        uuid updated_by "step 5"
+    }
+    PAYMENTS {
+        text reference PK "existing; RC-000123 from step 6"
+        int customer_id FK "step 6"
+        int company_id FK "step 6"
+        text method "step 6, cash or cheque"
+        int amount "step 6, cents; amount less allocations is shop credit"
+        date received_on "existing"
+        timestamptz reversed_at "step 6"
+        uuid reversed_by "step 6"
+        text reversal_reason "step 6, required"
+    }
+    ALLOCATIONS {
+        text bill_reference PK, FK "existing"
+        text payment_reference PK, FK "existing"
+        int amount "existing"
+        timestamptz created_at "step 6, shop credit applied later"
+        uuid created_by "step 6"
+    }
+    CHEQUES {
+        text payment_reference PK, FK "step 7, one per cheque payment"
+        text cheque_no "exactly 6 digits, as text"
+        int bank_id FK
+        text branch "optional"
+        date cheque_date
+        text status "in_hand, deposited, cleared, bounced"
+        date deposited_on
+        date cleared_on
+        date bounced_on
+        text bounce_reason
+        int bank_charge "cents, optional debit to the shop"
+        text redeposit_of FK "the returned cheque it replaces"
+    }
+    CHEQUE_EVENTS {
+        bigint id PK "step 7"
+        text payment_reference FK
+        text from_status "null for the first event"
+        text to_status
+        date on_date
+        text reason "bounce or undo reason"
+        bool undo "true when the owner undid the last step"
+        timestamptz created_at
+        uuid created_by
+    }
+    BANKS {
+        int id PK "step 7"
+        text name UK
+        bool active
+        int sort_order
+    }
+    APP_SETTINGS {
+        text key PK "step 7, for example cheque_number_length"
+        jsonb value
+        timestamptz updated_at
+        uuid updated_by
+    }
+    IMPORT_BATCHES {
+        int id PK "step 10"
+        text file_name
+        int row_count
+        timestamptz created_at
+        uuid created_by
+    }
+    STAFF {
+        uuid user_id PK, FK "existing"
+        text role "existing"
+        text name "last step"
+        bool active "last step, deactivate instead of delete"
+        timestamptz created_at "last step"
+        uuid created_by "last step"
+    }
+```
+
+| Step | Table or columns | Purpose | SRS |
+|---|---|---|---|
+| 5 | `audit_log` | Append-only record of every create, edit, cancel, reversal and status change, with before and after values and the reason. Built here, not in step 10, because bill corrections need it; step 10 adds the screen to view it. | FR-45, NFR-6, BR-6 |
+| 5 | `credit_notes` | Reduce a bill for returns or discounts, with a reason. Never more than the bill's balance. Shown as a credit line on the statement. | FR-33, BR-1 |
+| 5 | `bills` cancel and audit columns | Cancel a bill with a reason (only once its payments are reversed); correct the printed number with a reason. Plus indexes for the bill lists and the 100,000-bill speed test. | FR-17, BR-5, BR-6, NFR-1 |
+| 6 | `payments` columns | RC- receipt numbers, shop and company on the payment itself, cash or cheque, amount, and reversal with a reason. Amount not allocated is the shop's credit. | FR-18, FR-22, FR-34, FR-35, BR-2 |
+| 6 | `allocations` dates | When shop credit is applied to a later bill, the new allocation records when and by whom. | FR-34 |
+| 7 | `cheques` | One row per cheque payment: number, bank, branch, cheque date, current status and its dates, bounce reason, bank charge, and a link to the returned cheque it replaces. | FR-19, FR-23 to FR-26, FR-36, BR-3, BR-7 |
+| 7 | `cheque_events` | Every status change with date, user and reason, including the owner's undo. | FR-25, FR-37 |
+| 7 | `banks`, `app_settings` | The bank list for the cheque form, and settings such as the cheque number length (6). | FR-19, BR-7 |
+| 10 | `import_batches` | One row per opening-balance spreadsheet import, so imported bills can be traced back. | FR-47 |
+| last | `staff` columns | Name and active flag for user management. | FR-28, FR-29 |
+
+How the balance rule changes as these arrive: a bill's balance becomes amount less active allocations less credit notes, where allocations from a reversed payment or a bounced cheque are not active (BR-1). It stays calculated, never stored.
