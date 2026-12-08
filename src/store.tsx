@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
-import { demoBanks, demoCompanies, demoRoutes } from './demoData'
+import { demoBanks, demoCompanies } from './demoData'
 import { sriLankaDate } from './ledger'
 import { addDays, compute, type BillRecord, type ChequeStatus, type Customer, type Ledger, type Payment } from './model'
 import type { Catalog } from './catalog'
@@ -7,6 +7,8 @@ import type { Snapshot } from './supabase'
 
 export type NewBill = { customer: string; company: string; no: string; amount: number; date: string; days: number }
 export type NewCustomer = Omit<Customer, 'id' | 'blacklist'>
+/** FR-32: no companies means the whole shop. */
+export type BlacklistInput = { reason: string; companies: string[] }
 export type NewPayment = {
   requestKey: string
   customer: string
@@ -35,6 +37,9 @@ export type Store = {
   nextRef: string
   addBill(input: NewBill): Promise<string>
   addCustomer(input: NewCustomer): Promise<string>
+  updateCustomer(id: string, input: NewCustomer): Promise<void>
+  /** Owner only. null removes the blacklist. */
+  setBlacklist(id: string, input: BlacklistInput | null): Promise<void>
   recordPayment(input: NewPayment): Promise<void>
   setCheque(paymentId: string, to: ChequeStatus, reason?: string): Promise<void>
   cancelBill(ref: string, reason: string): Promise<void>
@@ -75,7 +80,7 @@ export function useDemoStore(): Store {
     return {
       demo: true, today, distributor: '',
       user: { name: 'Test mode', isOwner: true },
-      companies: demoCompanies, banks: demoBanks, routes: demoRoutes, ledger,
+      companies: demoCompanies, banks: demoBanks, routes: [...new Set(state.customers.map((customer) => customer.route).filter(Boolean))], ledger,
       can: { cheques: true, cancelBill: true },
       nextRef: nextReference(state.bills),
       async addBill(input) {
@@ -88,6 +93,19 @@ export function useDemoStore(): Store {
         const id = 'C' + String(state.customers.length + 1).padStart(2, '0')
         setState((current) => ({ ...current, customers: [...current.customers, { ...input, id }] }))
         return id
+      },
+      async updateCustomer(id, input) {
+        setState((current) => ({ ...current, customers: current.customers.map((customer) => (customer.id === id ? { ...customer, ...input } : customer)) }))
+      },
+      async setBlacklist(id, input) {
+        setState((current) => ({
+          ...current,
+          customers: current.customers.map((customer) => {
+            if (customer.id !== id) return customer
+            if (!input) return { ...customer, blacklist: undefined }
+            return { ...customer, blacklist: { reason: input.reason, companies: input.companies.length ? input.companies : undefined, on: today } }
+          }),
+        }))
       },
       async recordPayment(input) {
         setState((current) => {
@@ -130,6 +148,10 @@ export function ledgerFromServer(snapshot: Snapshot, catalog: Catalog, today: st
     id: String(customer.id), name: customer.shop, town: customer.town, owner: customer.ownerName || '—',
     phone: customer.phone || '—', route: customer.route, limit: customer.creditLimit, days: customer.creditPeriod,
     companies: customer.companyIds.map((id) => companyName.get(id) ?? '').filter(Boolean),
+    blacklist: customer.blacklist ? {
+      reason: customer.blacklist.reason, on: customer.blacklist.on,
+      companies: customer.blacklist.companyIds.length ? customer.blacklist.companyIds.map((id) => companyName.get(id) ?? '').filter(Boolean) : undefined,
+    } : undefined,
   }))
   // Bills entered before shops were registered carry only a shop name.
   for (const bill of snapshot.bills) {

@@ -17,7 +17,7 @@ import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
 import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
-import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, type Snapshot } from './supabase'
+import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, setBlacklist, updateCustomer, type Snapshot } from './supabase'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
 // so the app opens straight to the dashboard. The real sign-in step comes at the end of the plan.
@@ -55,19 +55,24 @@ function DemoApp() {
 // The staff member's name and the distributor's name come from Settings in step 3; until then the sign-in email is shown.
 function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
   const [snapshot, setSnapshot] = useState<Snapshot & { catalog: Catalog }>()
-  const [failed, setFailed] = useState(false)
+  // 'access' when the database says this account is not staff, so the screen can offer Sign out.
+  const [failed, setFailed] = useState<false | 'load' | 'access'>(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let current = true
     Promise.all([loadDashboard(), loadCatalog()]).then(
       ([data, catalog]) => { if (current) setSnapshot({ ...data, catalog }) },
-      () => { if (current) setFailed(true) },
+      (error: { code?: string }) => { if (current) setFailed(error?.code === '42501' ? 'access' : 'load') },
     )
     return () => { current = false }
   }, [attempt])
 
-  const refresh = useCallback(() => setAttempt((value) => value + 1), [])
+  // After a save, wait for fresh data so the next screen (for example the new shop's page) can find it.
+  const refresh = useCallback(async () => {
+    const [data, catalog] = await Promise.all([loadDashboard(), loadCatalog()])
+    setSnapshot({ ...data, catalog })
+  }, [])
   const today = sriLankaDate(new Date())
   const store = useMemo<Store | null>(() => {
     if (!snapshot) return null
@@ -80,26 +85,39 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
       ledger, can: { cheques: false, cancelBill: false }, nextRef: nextReference(records),
       async addBill(input) {
         const reference = await addBill({ customerId: Number(input.customer), companyId: companyId(input.company), billNo: input.no, billDate: input.date, amount: input.amount, creditPeriod: input.days })
-        refresh()
+        await refresh()
         return reference
       },
       async addCustomer(input) {
-        await addCustomer({ shop: input.name, town: input.town, ownerName: input.owner === '—' ? '' : input.owner, phone: input.phone === '—' ? '' : input.phone,
+        const id = await addCustomer({ shop: input.name, town: input.town, ownerName: input.owner === '—' ? '' : input.owner, phone: input.phone === '—' ? '' : input.phone,
           route: input.route, creditLimit: input.limit, creditPeriod: input.days, companyIds: input.companies.map(companyId) })
-        refresh()
-        return ''
+        await refresh()
+        return String(id)
+      },
+      async updateCustomer(id, input) {
+        await updateCustomer(Number(id), { shop: input.name, town: input.town, ownerName: input.owner === '—' ? '' : input.owner, phone: input.phone === '—' ? '' : input.phone,
+          route: input.route, creditLimit: input.limit, creditPeriod: input.days, companyIds: input.companies.map(companyId) })
+        await refresh()
+      },
+      async setBlacklist(id, input) {
+        await setBlacklist(Number(id), input && { reason: input.reason, companyIds: input.companies.map(companyId) })
+        await refresh()
       },
       async recordPayment(input) {
         if (input.method !== 'Cash') return unavailable()
         const shop = ledger.customers.find((customer) => customer.id === input.customer)?.name ?? ''
         await saveCashPayment({ requestKey: input.requestKey, shop, company: input.company, billReferences: input.alloc.map((item) => item.bill), amount: input.amount, receivedOn: input.date })
-        refresh()
+        await refresh()
       },
       setCheque: unavailable,
       cancelBill: unavailable,
     }
   }, [snapshot, today, userName, refresh])
 
+  if (failed === 'access') return <CenteredMessage>
+    <p role="alert">{en.app.notStaff(userName)}</p>
+    <button className="btn primary" onClick={onSignOut}>{en.topbar.signOut}</button>
+  </CenteredMessage>
   if (failed) return <CenteredMessage>
     <p role="alert">{en.app.loadFailed}</p>
     <button className="btn primary" onClick={() => { setFailed(false); setAttempt(attempt + 1) }}>{en.app.retry}</button>

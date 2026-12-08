@@ -58,8 +58,11 @@ export function CustomerPage() {
       <div><h1>{customer.name}</h1>
         <p>{customer.town} · {customer.owner} · {customer.phone} · {customer.route}</p>
         <p style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><span className="tag">{t.dealsWith}</span> <CoChips names={customer.companies} />
-          {customer.blacklist && <Blacklisted customer={customer} reason />}</p></div>
+          {customer.blacklist && <Blacklisted customer={customer} reason />}
+          {customer.blacklist?.on && <span className="tag">{t.blacklistedOn(formatDate(customer.blacklist.on))}</span>}</p></div>
       <span className="btn-row">
+        <button type="button" className="btn" onClick={() => workspace.openEditCustomer(customer.id)}>{t.edit}</button>
+        {store.user.isOwner && <button type="button" className="btn" onClick={() => workspace.openBlacklist(customer.id)}>{customer.blacklist ? t.removeBlacklist : t.blacklist}</button>}
         <button type="button" className="btn" onClick={() => workspace.openNewBill(customer.id)}>{en.common.newBill}</button>
         {stats.out > 0 && <button type="button" className="btn primary" onClick={() => workspace.openPayment({ customer: customer.id })}>{en.common.recordPayment}</button>}
       </span>

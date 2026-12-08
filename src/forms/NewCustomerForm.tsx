@@ -1,48 +1,64 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Modal, parseRupees } from '../components/ui'
+import { Modal, parseRupees, rupeesInput } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
+import type { Customer } from '../model'
 import { useCompany } from '../shell/company'
 import { useStore } from '../store'
 
 const t = en.newCustomer
+const blank = (value: string) => (value === '—' ? '' : value)
 
-/** Prototype openNewCustomer(). */
-export function NewCustomerForm({ onClose }: { onClose: () => void }) {
+/** Prototype openNewCustomer(), also used to edit a shop (FR-3 to FR-5, FR-8). */
+export function NewCustomerForm({ customer, onClose }: { customer?: Customer; onClose: () => void }) {
   const store = useStore()
   const { company: scope } = useCompany()
   const navigate = useNavigate()
   const toast = useToast()
-  const [name, setName] = useState('')
-  const [town, setTown] = useState('')
-  const [owner, setOwner] = useState('')
-  const [phone, setPhone] = useState('')
-  const [route, setRoute] = useState(store.routes[0] ?? '')
-  const [companies, setCompanies] = useState<string[]>(scope ? [scope] : [])
-  // Only the owner sets credit terms (FR-8); a clerk's shop gets no limit and 30 days, which the database also enforces.
+  const [name, setName] = useState(customer?.name ?? '')
+  const [town, setTown] = useState(customer?.town ?? '')
+  const [owner, setOwner] = useState(blank(customer?.owner ?? ''))
+  const [phone, setPhone] = useState(blank(customer?.phone ?? ''))
+  const [route, setRoute] = useState(customer?.route ?? '')
+  const [companies, setCompanies] = useState<string[]>(customer?.companies ?? (scope ? [scope] : []))
+  // Only the owner sets credit terms (FR-8); a clerk's new shop gets no limit and 30 days, which the database also enforces.
   const canSetTerms = store.user.isOwner
-  const [limit, setLimit] = useState(canSetTerms ? '250000' : '0')
-  const [days, setDays] = useState('30')
+  const [limit, setLimit] = useState(customer ? rupeesInput(customer.limit) : canSetTerms ? '250000' : '0')
+  const [days, setDays] = useState(String(customer?.days ?? 30))
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+
+  // FR-8: a company cannot be removed while the shop has open bills with it.
+  const locked = new Set(customer ? store.ledger.bills
+    .filter((bill) => bill.customer === customer.id && bill.status !== 'Cancelled' && bill.balance > 0).map((bill) => bill.company) : [])
+  const options = [...store.companies, ...(customer?.companies ?? []).filter((item) => !store.companies.includes(item))]
 
   async function save() {
     const shop = name.trim()
     const place = town.trim()
     if (!shop) return setMessage(t.noName)
     if (!place) return setMessage(t.noTown)
-    if (!companies.length) return setMessage(t.noCompany)
-    if (store.ledger.customers.some((item) => item.name.toLowerCase() === shop.toLowerCase() && item.town.toLowerCase() === place.toLowerCase())) {
+    if (!companies.length) return setMessage(options.length ? t.noCompany : t.noCompaniesYet)
+    if (store.ledger.customers.some((item) => item.id !== customer?.id
+      && item.name.toLowerCase() === shop.toLowerCase() && item.town.toLowerCase() === place.toLowerCase())) {
       return setMessage(t.duplicate)
     }
     setBusy(true)
     try {
-      const ordered = store.companies.filter((item) => companies.includes(item))
-      const id = await store.addCustomer({
-        name: shop, town: place, owner: owner.trim() || '—', phone: phone.trim() || '—', route,
-        limit: parseRupees(limit), days: parseInt(days) || 0, companies: ordered,
-      })
+      const ordered = options.filter((item) => companies.includes(item))
+      const input = {
+        name: shop, town: place, owner: owner.trim() || '—', phone: phone.trim() || '—', route: route.trim(),
+        limit: canSetTerms ? parseRupees(limit) : customer?.limit ?? 0,
+        days: canSetTerms ? parseInt(days) || 0 : customer?.days ?? 30, companies: ordered,
+      }
+      if (customer) {
+        await store.updateCustomer(customer.id, input)
+        onClose()
+        toast(t.updated(shop))
+        return
+      }
+      const id = await store.addCustomer(input)
       onClose()
       navigate(`/customers/${encodeURIComponent(id)}`)
       toast(t.saved(shop, ordered))
@@ -52,7 +68,8 @@ export function NewCustomerForm({ onClose }: { onClose: () => void }) {
     }
   }
 
-  return <Modal title={t.title} titleId="ncTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.submit} busy={busy}>
+  return <Modal title={customer ? t.editTitle : t.title} titleId="ncTitle" onClose={onClose} onSubmit={save} message={message}
+    submitLabel={customer ? t.editSubmit : t.submit} busy={busy}>
     <div className="frow">
       <div className="field"><label htmlFor="ncName">{t.name}</label>
         <input id="ncName" autoComplete="off" placeholder={t.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
@@ -66,12 +83,18 @@ export function NewCustomerForm({ onClose }: { onClose: () => void }) {
         <input id="ncPhone" inputMode="tel" autoComplete="off" placeholder={t.phonePlaceholder} value={phone} onChange={(event) => setPhone(event.target.value)} /></div>
     </div>
     <div className="field"><label htmlFor="ncRoute">{t.route}</label>
-      <select id="ncRoute" value={route} onChange={(event) => setRoute(event.target.value)}>{store.routes.map((item) => <option key={item}>{item}</option>)}</select></div>
+      {/* Free text with the routes already in use as suggestions, so the first shop on a new route can be added. */}
+      <input id="ncRoute" autoComplete="off" list="ncRoutes" placeholder={t.routePlaceholder} value={route} onChange={(event) => setRoute(event.target.value)} />
+      <datalist id="ncRoutes">{store.routes.map((item) => <option key={item} value={item} />)}</datalist></div>
     <div className="field"><span className="label" id="ncCosLabel">{t.companies}</span>
-      <div className="chips" role="group" aria-labelledby="ncCosLabel">{store.companies.map((item) =>
-        <label key={item} className="chip"><input type="checkbox" checked={companies.includes(item)}
-          onChange={(event) => setCompanies(event.target.checked ? [...companies, item] : companies.filter((other) => other !== item))} />{item}</label>)}</div>
-      <span className="tag">{t.companiesHelp}</span></div>
+      {options.length === 0 ? <span className="tag warn">{t.noCompaniesYet}</span>
+        : <div className="chips" role="group" aria-labelledby="ncCosLabel">{options.map((item) => {
+          const keep = locked.has(item) && companies.includes(item)
+          return <label key={item} className="chip" title={keep ? t.companyLocked(item) : undefined}>
+            <input type="checkbox" checked={companies.includes(item)} disabled={keep}
+              onChange={(event) => setCompanies(event.target.checked ? [...companies, item] : companies.filter((other) => other !== item))} />{item}</label>
+        })}</div>}
+      <span className="tag">{locked.size ? t.companiesLockedHelp([...locked]) : t.companiesHelp}</span></div>
     {canSetTerms && <div className="frow">
       <div className="field"><label htmlFor="ncLimit">{t.limit}</label>
         <input id="ncLimit" type="number" min="0" step="1000" inputMode="decimal" value={limit} onChange={(event) => setLimit(event.target.value)} /></div>
