@@ -27,6 +27,9 @@ describe('cash payments against PostgreSQL demo records', () => {
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     `)
     for (const path of Object.keys(migrations).sort()) await db.exec(migrations[path])
+    // Companies are entered by hand since 202612080002; the tests add their own (ids 1 to 4).
+    await db.exec(`insert into public.companies (id, name, bill_prefix) overriding system value values
+      (1, 'Raigam', 'RG'), (2, 'Wijaya Products', 'WP'), (3, 'Prima', 'PR'), (4, 'Samahan', 'SM')`)
     await db.query('insert into auth.users values ($1), ($2)', [staff, outsider])
     await db.query("insert into public.staff values ($1, 'clerk')", [staff])
     for (const bill of demoBills) {

@@ -12,7 +12,9 @@ export type CustomerInput = {
   creditPeriod: number
   companyIds: number[]
 }
-export type Customer = CustomerInput & { id: number }
+/** FR-32: a reminder only. An empty companyIds list means all of the shop's companies. */
+export type Blacklist = { reason: string; on: string; companyIds: number[] }
+export type Customer = CustomerInput & { id: number; blacklist?: Blacklist | null }
 export type Catalog = { companies: Supplier[]; customers: Customer[]; isOwner: boolean }
 
 export type BillInput = {
