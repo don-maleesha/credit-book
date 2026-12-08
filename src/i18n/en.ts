@@ -17,6 +17,8 @@ export const en = {
     retry: 'Try again',
     configMissing: 'Set both Supabase settings (VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY).',
     checkingSession: 'Checking your sign-in…',
+    devSigningIn: 'Signing in with the development account…',
+    devSignInFailed: 'The development account in .env.local could not sign in. Check VITE_DEV_EMAIL and VITE_DEV_PASSWORD.',
     notFound: 'That page does not exist.',
     goHome: 'Go to the dashboard',
     noCustomers: 'No customers yet. Add the first shop with + New customer.',

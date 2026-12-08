@@ -19,6 +19,13 @@ import { WorkspaceProvider } from './shell/workspace'
 import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
 import { addBill, addCustomer, client, incompleteConfig, loadCatalog, loadDashboard, saveCashPayment, type Snapshot } from './supabase'
 
+// Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
+// so the app opens straight to the dashboard. The real sign-in step comes at the end of the plan.
+// Production builds drop this (import.meta.env.DEV is false) and always show the sign-in screen.
+const devAccount = import.meta.env.DEV && import.meta.env.VITE_DEV_EMAIL && import.meta.env.VITE_DEV_PASSWORD
+  ? { email: String(import.meta.env.VITE_DEV_EMAIL), password: String(import.meta.env.VITE_DEV_PASSWORD) }
+  : null
+
 /** The signed-in (or demo) app: shell, menu and pages. */
 function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void }) {
   return <StoreProvider store={store}>
@@ -105,8 +112,8 @@ function CenteredMessage({ children }: { children: ReactNode }) {
   return <main className="sign-in-page"><section className="panel sign-in">{children}</section></main>
 }
 
-function SignIn() {
-  const [message, setMessage] = useState('')
+function SignIn({ notice = '' }: { notice?: string }) {
+  const [message, setMessage] = useState(notice)
   const [pending, setPending] = useState(false)
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -145,6 +152,8 @@ function SignIn() {
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>()
+  // 'off' once tried (or not configured), so signing out shows the sign-in screen instead of signing in again.
+  const [autoSignIn, setAutoSignIn] = useState<'waiting' | 'failed' | 'off'>(devAccount ? 'waiting' : 'off')
   const toast = useToast()
 
   useEffect(() => {
@@ -152,6 +161,15 @@ export function App() {
     const { data } = client.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!client || !devAccount || session === undefined || autoSignIn !== 'waiting') return
+    if (session) return setAutoSignIn('off')
+    client.auth.signInWithPassword(devAccount).then(
+      ({ error }) => setAutoSignIn(error ? 'failed' : 'off'),
+      () => setAutoSignIn('failed'),
+    )
+  }, [session, autoSignIn])
 
   async function signOut() {
     try {
@@ -165,5 +183,7 @@ export function App() {
   if (incompleteConfig) return <CenteredMessage><p role="alert">{en.app.configMissing}</p></CenteredMessage>
   if (!client) return <DemoApp />
   if (session === undefined) return <CenteredMessage><p role="status">{en.app.checkingSession}</p></CenteredMessage>
-  return session ? <StaffApp key={session.user.id} userName={session.user.email ?? ''} onSignOut={signOut} /> : <SignIn />
+  if (session) return <StaffApp key={session.user.id} userName={session.user.email ?? ''} onSignOut={signOut} />
+  if (autoSignIn === 'waiting') return <CenteredMessage><p role="status">{en.app.devSigningIn}</p></CenteredMessage>
+  return <SignIn notice={autoSignIn === 'failed' ? en.app.devSignInFailed : ''} />
 }
