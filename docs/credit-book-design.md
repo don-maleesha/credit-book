@@ -31,7 +31,7 @@ Copy the prototype HTML into the repo (for example `docs/credit-book-prototype.h
 | Partly paid bill pill | Amber | **Blue** (UX-5) |
 | Bill number | One number, such as `RG-24312`, suggested per company | **Two numbers** (FR-11, FR-12, BR-5): a system reference `BL-000123` (global, assigned on save, read-only) and the **printed bill number** typed from the paper bill (required, text as typed, unique per company). Show both on lists, the bill page and statements, and make both searchable. |
 | Cheque number | 6 to 8 digits allowed | **Exactly 6 digits** (BR-7). Strip spaces, keep leading zeros, store as text. Block saving with the message "Cheque number must be 6 digits". A duplicate, a stale cheque (dated more than 6 months ago) or a cheque post-dated by more than 90 days is a warning the clerk can accept. |
-| Home screen actions | New bill and Record payment | **Four big actions** (UX-4): New bill, Record payment, Cheques to deposit, Find a shop. See section 7.1. |
+| Home screen actions | New bill and Record payment | **Same as the prototype:** + New bill and + Record payment in the heading area. The client chose this on 08/12/2026 instead of the four big actions of UX-4. |
 | Blacklisted shop | Not in prototype | Red **Blacklisted** tag on the customer list, the customer page, and the new bill and payment forms (FR-32). It is a reminder only and never blocks anything. |
 | Confirmations | Mark bounced happens straight away | **Confirm first** with a plain summary for mark bounced and cancel bill (UX-9). Show a success message after every save. |
 | New bill form | Customer first | **Either order** (FR-10). Pick the company first and only shops that deal with it are listed. Pick the shop first and only its companies are offered. |
@@ -225,11 +225,7 @@ All amounts and dates below use the SRS formats.
 
 The heading area holds "Good morning" (or afternoon or evening, from the clock) and, below it, "dd/mm/yyyy · All companies" or the selected company's name.
 
-**Four big action buttons (UX-4).** They replace the prototype's two buttons. They sit in a row on desktop and in a 2×2 grid on phones, and each is at least 56px tall with an icon and a label:
-- **New bill** (primary, filled `--accent`)
-- **Record payment** (primary)
-- **Cheques to deposit**, which opens the Cheques page on the In hand tab and shows the ready count
-- **Find a shop**, which focuses a search box that searches as you type by shop name, town or route and opens the customer page
+**Two buttons on the right of the heading, as in the prototype:** + New bill (secondary) and + Record payment (primary). The client chose these on 08/12/2026 instead of the four big actions of UX-4.
 
 Then four sections, 22px apart:
 

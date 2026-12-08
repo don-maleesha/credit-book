@@ -3,7 +3,7 @@
    - Below 760px (phones): SRS UX-2 — 16px body text, no text under 13px, and buttons, inputs, selects,
      tabs, chips and menu items at least 44px tall. See the "Phones: SRS UX-2" block at the end.
    - UX-5 pill colours: Pending and In hand grey, Partly paid blue.
-   - UX-4 four big home actions, FR-32 Blacklisted tag, UX-9 confirmations, struck cancelled rows.
+   - FR-32 Blacklisted tag, UX-9 confirmations, struck cancelled rows.
    - Bills and Cheques tables let shop and note text wrap so they fit without sideways scrolling. */
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -178,12 +178,6 @@ td.zero{color:var(--muted)}
 .dash{display:flex;flex-direction:column;gap:22px}
 .hello h1{font-size:1.7rem}
 .hello p{margin:6px 0 0;color:var(--muted);font-size:.95rem}
-/* UX-4: four big actions, in a row on desktop and 2×2 on phones. */
-.big-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-.big-actions .btn{padding:12px 16px;border-radius:12px;white-space:normal;text-align:center}
-.big-actions .btn svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.big-actions .btn .count{font-size:13px;background:var(--warn-soft);color:var(--warn);padding:1px 7px;border-radius:99px}
-.finder .toolbar .search{max-width:none}
 .hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
 .hero-main{padding:26px 28px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .hero-side{padding:26px 28px;background:var(--surface-2);display:flex;flex-direction:column;justify-content:center;gap:18px;min-width:0}
@@ -240,8 +234,6 @@ td.zero{color:var(--muted)}
   .tabbar a.on{color:var(--accent)}
   .topbar .today{display:none}
   .mobile-brand{display:flex!important}
-  .big-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .big-actions .btn{flex-direction:column;gap:4px;padding:10px 12px}
 }
 .mobile-brand{display:none;align-items:center;gap:8px;width:100%}
 .mobile-brand .brand-mark{width:28px;height:28px;font-size:13px;border-radius:7px}
@@ -278,7 +270,6 @@ td.zero{color:var(--muted)}
   .timeline .dot{margin-top:5px}
   .nav a,.seg button,.btn,.btn.sm,.search,.chip,.field input,.field select,.field textarea,.tabbar a{min-height:44px}
   .modal-h button{min-width:44px;min-height:44px}
-  .big-actions .btn{min-height:56px;font-size:16px}
 }
 @media (max-width:560px){h1{font-size:24px}}
 

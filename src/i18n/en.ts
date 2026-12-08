@@ -69,14 +69,6 @@ export const en = {
   dashboard: {
     greeting: (hour: number) => (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'),
     allCompanies: (count: number) => `All ${numberWords[count] ?? count} companies`,
-    // SRS UX-4: four big actions.
-    actions: 'Main actions',
-    newBill: 'New bill',
-    recordPayment: 'Record payment',
-    chequesToDeposit: 'Cheques to deposit',
-    findShop: 'Find a shop',
-    findShopLabel: 'Shop name, town or route',
-    findShopEmpty: 'No shop matches this search.',
     moneyToCollect: 'Money to collect',
     notYetDue: 'Not yet due',
     overdue: 'Overdue',
