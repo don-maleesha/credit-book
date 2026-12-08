@@ -121,8 +121,8 @@ export function useDemoStore(): Store {
 }
 
 /**
- * Maps the server's dashboard and catalog to the screen model. The server does not send payment
- * dates or cheque details yet (steps 6 and 7), so those fields stay empty and cheque actions are hidden.
+ * Maps the server's dashboard and catalog to the screen model. The server sends each payment's
+ * reference and received date, but no cheque details yet (step 7), so those stay empty and cheque actions are hidden.
  */
 export function ledgerFromServer(snapshot: Snapshot, catalog: Catalog, today: string) {
   const companyName = new Map(catalog.companies.map((company) => [company.id, company.name]))
@@ -143,15 +143,25 @@ export function ledgerFromServer(snapshot: Snapshot, catalog: Catalog, today: st
   }))
   const customerOf = new Map(bills.map((bill) => [bill.ref, bill]))
   const states: Record<string, ChequeStatus> = { in_hand: 'Received', deposited: 'Deposited', cleared: 'Cleared', bounced: 'Bounced' }
-  const payments: Payment[] = snapshot.allocations.map((allocation, index) => {
-    const bill = customerOf.get(allocation.billReference)
-    return {
-      id: `A${index + 1}`, date: null, customer: bill?.customer ?? '', company: bill?.company ?? '',
-      method: allocation.state === 'cash' ? 'Cash' : 'Cheque', amount: allocation.amount,
-      alloc: [{ bill: allocation.billReference, amount: allocation.amount }],
-      cheque: allocation.state === 'cash' ? undefined : { no: '', bank: '', date: '', status: states[allocation.state] },
+  // Put the pieces of one payment (one per bill) back together, keyed by its reference.
+  const grouped = new Map<string, Payment>()
+  snapshot.allocations.forEach((allocation, index) => {
+    const key = allocation.paymentReference ?? `A${index + 1}`
+    const piece = { bill: allocation.billReference, amount: allocation.amount }
+    const existing = grouped.get(key)
+    if (existing) {
+      existing.amount += allocation.amount
+      existing.alloc.push(piece)
+      return
     }
+    const bill = customerOf.get(allocation.billReference)
+    grouped.set(key, {
+      id: key, date: allocation.receivedOn ?? null, customer: bill?.customer ?? '', company: bill?.company ?? '',
+      method: allocation.state === 'cash' ? 'Cash' : 'Cheque', amount: allocation.amount, alloc: [piece],
+      cheque: allocation.state === 'cash' ? undefined : { no: '', bank: '', date: '', status: states[allocation.state] },
+    })
   })
+  const payments = [...grouped.values()]
   return { ledger: compute(customers, bills, payments, today), records: bills }
 }
 

@@ -16,6 +16,10 @@ export type Allocation = {
   billReference: string
   amount: number
   state: 'cash' | 'in_hand' | 'deposited' | 'cleared' | 'bounced'
+  /** Sent by the dashboard from migration 202612080001; one payment can cover several bills. */
+  paymentReference?: string
+  /** The date the payment was received; null for payments recorded without one. */
+  receivedOn?: string | null
 }
 
 export function sriLankaDate(now: Date) {

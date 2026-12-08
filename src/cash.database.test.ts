@@ -58,6 +58,11 @@ describe('cash payments against PostgreSQL demo records', () => {
     const { bills, allocations } = rows[0].snapshot
     expect(summarize(bills, allocations, demoDate, 'Raigam').rows.map((bill) => [bill.reference, bill.balance]))
       .toEqual([['RG-1043', 0], ['RG-1048', 300_000]])
+    // Both pieces of the payment carry its reference and received date (migration 202612080001).
+    expect(allocations.filter((item) => item.paymentReference === first.rows[0].receipt)).toEqual([
+      { billReference: 'RG-1043', amount: 1_050_000, state: 'cash', paymentReference: first.rows[0].receipt, receivedOn: demoDate },
+      { billReference: 'RG-1048', amount: 50_000, state: 'cash', paymentReference: first.rows[0].receipt, receivedOn: demoDate },
+    ])
 
     await db.exec('reset role')
     const { rows: receipts } = await db.query(
