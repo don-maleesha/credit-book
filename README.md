@@ -20,27 +20,37 @@ You need Node.js 22.12 or newer in the Node 22 line (`nvm use` reads `.nvmrc`) a
    npx supabase start
    ```
 
-   This applies every file in `supabase/migrations`, then `supabase/seed.sql`, which adds two test accounts:
-
-   | Email | Password | Role |
-   |---|---|---|
-   | `owner@test.local` | `test-owner-123` | owner |
-   | `clerk@test.local` | `test-clerk-123` | clerk |
+   This applies every file in `supabase/migrations` and creates the tables. No data is added; the tables start empty.
 
    Only the database, sign-in and API run. Studio, storage, realtime and the other extras are switched off in `supabase/config.jsonc`.
 
-3. Copy `.env.example` to `.env.local` and fill it in. `npx supabase status` prints the URL and key again.
+3. Create your own staff account. Sign-ups are off, so add it with the secret key that `npx supabase status` prints:
+
+   ```sh
+   curl -X POST http://127.0.0.1:54321/auth/v1/admin/users \
+     -H "apikey: <SECRET_KEY>" -H "Authorization: Bearer <SECRET_KEY>" -H "Content-Type: application/json" \
+     -d '{"email":"you@example.com","password":"choose-a-password","email_confirm":true}'
+   ```
+
+   Then give it a role, in pgAdmin's Query Tool or `docker exec -it supabase_db_credit-book psql -U postgres`:
+
+   ```sql
+   insert into public.staff (user_id, role)
+   select id, 'owner' from auth.users where email = 'you@example.com';   -- or 'clerk'
+   ```
+
+4. Copy `.env.example` to `.env.local` and fill it in. `npx supabase status` prints the URL and key again.
 
    ```sh
    VITE_SUPABASE_URL=http://127.0.0.1:54321
    VITE_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY printed by npx supabase start>
-   VITE_DEV_EMAIL=owner@test.local
-   VITE_DEV_PASSWORD=test-owner-123
+   VITE_DEV_EMAIL=you@example.com
+   VITE_DEV_PASSWORD=choose-a-password
    ```
 
-   With `VITE_DEV_EMAIL` and `VITE_DEV_PASSWORD` set, `npm run dev` signs in with that account and opens straight on the dashboard. Use the clerk account to check what a clerk can do. Production builds ignore both and always show the sign-in screen.
+   With `VITE_DEV_EMAIL` and `VITE_DEV_PASSWORD` set, `npm run dev` signs in with that account and opens straight on the dashboard. Leave them empty to use the sign-in screen. Production builds ignore both and always show the sign-in screen.
 
-4. Run the app and open http://localhost:5173:
+5. Run the app and open http://localhost:5173:
 
    ```sh
    npm run dev
@@ -48,11 +58,11 @@ You need Node.js 22.12 or newer in the Node 22 line (`nvm use` reads `.nvmrc`) a
 
 Everyday database commands:
 
-- `npx supabase db reset` wipes your local data and reapplies the migrations and the seed. Run it after pulling a new migration.
+- `npx supabase db reset` wipes your local data, including your account, and reapplies the migrations. `npx supabase migration up` applies only new migrations and keeps your data.
 - `npx supabase stop` stops the database and keeps your data. `npx supabase start` brings it back.
 - To browse the tables, connect pgAdmin or another Postgres tool to `127.0.0.1`, port `54322`, database `postgres`, user `postgres`, password `postgres`.
 
-Each developer has their own local database. Share changes as migration files in git, never as database copies, and keep `.env.local` out of git. The local keys and test passwords are Supabase's standard local defaults; never put a real account in `seed.sql`.
+Each developer has their own local database. Share changes as migration files in git, never as database copies, and keep `.env.local` out of git. The local keys are Supabase's standard local defaults.
 
 With both Supabase variables left empty, the app runs in test mode with no database: anything you add is lost on reload.
 
