@@ -1,6 +1,6 @@
 # Credit Book database design
 
-The database as of migration `202612080002_companies_customers.sql` (step 4). The migrations in `supabase/migrations` are the source of truth; update this page when a migration changes a table.
+The database as of migration `202612080003_company_settings.sql` (step 4 and Settings > Companies). The migrations in `supabase/migrations` are the source of truth; update this page when a migration changes a table.
 
 ## Entity relationship diagram
 
@@ -116,6 +116,10 @@ erDiagram
    | `set_customer_blacklist(...)`, `clear_customer_blacklist(...)` | owner | FR-32 reminder |
    | `add_bill(...)` | staff | new bill with the next BL- number |
    | `record_cash_payment(...)` | staff | payment and its allocations, oldest bill first, in one transaction |
+   | `credit_book_companies()` | owner | every company, inactive included, with shop and open-bill counts |
+   | `add_company(...)`, `update_company(...)` | owner | FR-31; a rename also refreshes the name copied onto bills |
+   | `set_company_order(int[])` | owner | order in the company switcher |
+   | `set_company_active(int, bool)` | owner | deactivate only with no open bills; reactivate any time |
    | `bill_balance(text)` | internal | used by the functions above |
 
 5. **Uniqueness the SRS asks for is enforced in the database:** shop name plus town (ignoring case), printed bill number per company, company name and bill prefix.

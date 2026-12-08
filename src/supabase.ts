@@ -85,3 +85,44 @@ export async function addBill(bill: import('./catalog').BillInput): Promise<stri
     ? error.message : 'Could not add the bill. Check the bill details and your staff access.')
   return data
 }
+
+/** Settings > Companies (FR-31), owner only. */
+export type CompanySetting = { id: number; name: string; billPrefix: string; sortOrder: number | null; active: boolean; shops: number; openBills: number }
+
+function companyError(error: { code?: string; message: string }): Error {
+  if (error.code === '42501') return new Error('Only the owner can manage companies.')
+  if (error.code === '23505' || error.code === '55000') return new Error(error.message + '.')
+  if (error.code === '22023') return new Error('Enter the company name and a bill prefix of 2 to 4 letters.')
+  return new Error('Could not save the company. Check your connection and try again.')
+}
+
+export async function loadCompanies(): Promise<CompanySetting[]> {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { data, error } = await client.rpc('credit_book_companies')
+  if (error) throw companyError(error)
+  return data
+}
+
+export async function addCompany(name: string, billPrefix: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('add_company', { name, bill_prefix: billPrefix })
+  if (error) throw companyError(error)
+}
+
+export async function updateCompany(id: number, name: string, billPrefix: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('update_company', { company_id: id, name, bill_prefix: billPrefix })
+  if (error) throw companyError(error)
+}
+
+export async function setCompanyOrder(ids: number[]) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('set_company_order', { company_ids: ids })
+  if (error) throw companyError(error)
+}
+
+export async function setCompanyActive(id: number, active: boolean) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('set_company_active', { company_id: id, active })
+  if (error) throw companyError(error)
+}
