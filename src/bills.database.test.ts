@@ -1,6 +1,6 @@
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Snapshot } from './supabase'
+import type { Snapshot } from './api'
 
 const migrations = import.meta.glob('../supabase/migrations/*.sql', {
   eager: true, query: '?raw', import: 'default',

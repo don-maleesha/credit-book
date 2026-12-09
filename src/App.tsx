@@ -22,7 +22,7 @@ import {
   addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, correctBill, addCustomer, applyShopCredit, client, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   loadDashboard, recordPayment, reversePayment, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
   undoChequeStatus, updateBank, updateCompany, updateCustomer, type Snapshot,
-} from './supabase'
+} from './api'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
 // so the app opens straight to the dashboard. The real sign-in step comes at the end of the plan.
