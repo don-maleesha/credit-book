@@ -2,7 +2,7 @@ import type { Catalog } from '../domain/catalog'
 import type { Allocation, Bill } from '../domain/ledger'
 import { client } from './client'
 
-/** One payment as the dashboard sends it (migration 202612090001). */
+/** One payment as the database sends it (migration 202612090001). */
 export type ServerPayment = {
   reference: string
   customerId: number | null
@@ -16,7 +16,8 @@ export type ServerPayment = {
     no: string; bank: string; branch: string | null; date: string
     depositedOn: string | null; clearedOn: string | null; bouncedOn: string | null; bounceReason: string | null; redepositOf: string | null
   } | null
-  allocations: { bill: string; amount: number }[]
+  /** billNo arrives with migration 202612110001. */
+  allocations: { bill: string; amount: number; billNo?: string }[]
 }
 
 /** Bill fields as the audit log records them (migration 202612100001). */

@@ -202,15 +202,23 @@ erDiagram
 
 ## Design rules
 
-1. **Balances are calculated, never stored.** A bill's balance is its amount less the allocations from payments that are still active (not bounced, not reversed) less its active credit notes; a cancelled bill owes nothing (`bill_balance()`, BR-1). Shop credit is calculated the same way (`shop_credit()`). Status (Pending, Partly paid, Overdue, Paid) is worked out from the balance and the due date. There is no balance or status column to fall out of step.
+1. **Balances are calculated, never stored.** A bill's balance is its amount less the allocations from payments that are still active (not bounced, not reversed) less its active credit notes; a cancelled bill owes nothing (`bill_balance()`, BR-1). Shop credit is calculated the same way (`shop_credit()`). Status (Cancelled, Paid, Overdue, Partly paid, Pending) is worked out from the balance and the due date (`bill_balance_of()` and `bill_status_of()`, used by the `bill_state` view for every bill at once). There is no balance or status column to fall out of step.
 2. **Money is integer cents.** `Rs 12,500.00` is stored as `1250000`. No floating-point rounding.
 3. **Nothing is hard-deleted.** Removing a company from a shop sets `customer_companies.active = false`; a bank is switched off the same way. A payment is reversed, a bill cancelled and a credit note cancelled with a reason; all stay visible.
 4. **The app never touches tables directly.** Row level security is on and table access is revoked. Every read and write goes through a `security definer` function that checks the caller's role first:
 
    | Function | Who | What |
    |---|---|---|
-   | `credit_book_catalog()` | staff | companies, shops, active banks, cheque number length and the caller's role |
-   | `credit_book_dashboard()` | staff | bills, allocations, every payment with its cheque and reversal, credit notes, and bill corrections from the audit log |
+   | `credit_book_catalog()` | staff | companies, shops, active banks, cheque number length, the next BL- reference and the caller's role |
+   | `credit_book_summary()` | staff | dashboard and menu badges, one row per company: owed, overdue, collected this month, cheques waiting, ready to bank and returned, five most overdue bills |
+   | `credit_book_bill_list(...)` | staff | one page of bills (newest first) with balance and status, and the count for each status tab; company, status, search, route and date filters |
+   | `credit_book_bill(text)` | staff | one bill with its payments, credit notes and corrections |
+   | `credit_book_customer(int)` | staff | one shop's bills, payments, credit notes and corrections, in every company |
+   | `credit_book_customer_list(...)` | staff | one page of shops, most owed first, with owed, overdue, owed to every company and oldest overdue bill |
+   | `credit_book_ageing(text)` | staff | what each shop owes by days past due |
+   | `credit_book_cheque_list(...)` | staff | one page of cheques in a tab, with the count for each tab and the amount in view |
+   | `credit_book_cheque_lookup(text, text)` | staff | BR-7: earlier payments with the same cheque number and bank |
+   | `credit_book_dashboard()` | staff | every bill and payment at once. No longer used by the app (too slow with years of data); kept for existing callers and tests |
    | `add_customer(...)` | staff; credit terms owner only | new shop and its company links |
    | `update_customer(...)` | staff; credit terms owner only | edit a shop; refuses to remove a company with open bills |
    | `set_customer_blacklist(...)`, `clear_customer_blacklist(...)` | owner | FR-32 reminder |
@@ -231,6 +239,7 @@ erDiagram
    | `set_company_order(int[])` | owner | order in the company switcher |
    | `set_company_active(int, bool)` | owner | deactivate only with no open bills; reactivate any time |
    | `bill_balance(text)`, `shop_credit(int, int)`, `allocate_payment(text, text[])` | internal | used by the functions above |
+   | `bill_state` (view), `bill_balance_of(...)`, `bill_status_of(...)`, `bill_rows_json(text[])`, `payments_json(text[])`, `bill_slice_json(text[], text[])` | internal | BR-1 for many bills at once, and the JSON shapes the screen functions share |
 
 5. **Uniqueness the SRS asks for is enforced in the database:** shop name plus town (ignoring case), printed bill number per company, company name and bill prefix.
 6. **Dates use Sri Lanka time.** "Today" is `(now() at time zone 'Asia/Colombo')::date`.
@@ -287,12 +296,21 @@ erDiagram
 
 Measured on 9 Dec 2026 in a throwaway PostgreSQL 17 container (never the shared or local database): 1,000 shops, 4 companies, 100,000 bills over five years, 97,000 payments, 12,000 cheques.
 
-| Call | Time | Notes |
-|---|---|---|
-| `record_payment`, `add_credit_note`, `correct_bill` | 5 to 120 ms | Fine |
-| `credit_book_catalog()` | 40 ms | 190 KB |
-| `credit_book_companies()` | 0.3 s | Was 5.7 s; rewritten in `202612100001` |
-| `credit_book_dashboard()` | **8.7 to 9.4 s, 55 MB** | Fails NFR-1: it sends every bill and payment to the browser |
-| Totals for all bills, worked out in the database | 0.3 s | What a summary-only dashboard would take |
+Since `202612110001` each screen asks only for what it shows. The app loads the catalog once, then each screen calls its own function; lists come 50 rows at a time.
 
-The app loads everything once and works out lists and totals in the browser. That is fine for the first year or two but not for five years of data. Meeting NFR-1 needs each page to ask the database only for what it shows (dashboard totals, one page of bills, one shop's statement).
+| Call | Time | Size | Screen |
+|---|---|---|---|
+| `credit_book_catalog()` | 40 ms | 190 KB | loaded once: companies, shops, banks |
+| `credit_book_summary()` | 0.47 s | 6 KB | dashboard and menu badges |
+| `credit_book_bill_list()` | 0.24 to 0.8 s | 16 KB | Bills; slowest when searching by shop name |
+| `credit_book_bill(text)` | 10 ms | 1 KB | one bill |
+| `credit_book_customer(int)` | 19 ms | 58 KB | one shop, its statement, and the payment and bill forms |
+| `credit_book_customer_list()` | 0.3 to 0.45 s | 4 KB | Customers |
+| `credit_book_ageing()` | 0.3 s | 3 KB | Ageing report |
+| `credit_book_cheque_list()` | 50 to 60 ms | up to 23 KB | Cheques |
+| `credit_book_cheque_lookup(...)` | 3 ms | 0.5 KB | duplicate-cheque check |
+| `record_payment`, `add_credit_note`, `correct_bill` | 5 to 120 ms | | saving |
+| `credit_book_companies()` | 0.3 s | | Settings > Companies (rewritten in `202612100001`; was 5.7 s) |
+| `credit_book_dashboard()` | 8.7 to 9.4 s | 55 MB | no longer used by the app |
+
+The functions that cover every bill (summary, bill list, shop list, ageing) work out all balances in one pass with the `bill_state` view (0.3 s for 100,000 bills). Working them out one bill at a time took 1.4 s. A page of bills, one bill or one shop adds up only its own allocations.

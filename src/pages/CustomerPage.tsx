@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { Blacklisted, CoChips, DateText } from '../components/ui'
+import { Blacklisted, CoChips, DateText, Waiting } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
@@ -8,6 +8,7 @@ import { ageBuckets, customerStats, inCompany, limitUsed, shopCredit } from '../
 import { useCompany } from '../shell/company'
 import { useWorkspace } from '../shell/workspace'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 import { NotFound } from './NotFound'
 
 const t = en.customer
@@ -20,13 +21,17 @@ export function CustomerPage() {
   const workspace = useWorkspace()
   const toast = useToast()
   const [applying, setApplying] = useState('')
-  const customer = store.ledger.customers.find((item) => item.id === id)
+  // NFR-1: just this shop's bills and payments, in every company.
+  const result = useQuery('customer:' + id, (queries) => queries.customer(id))
+  const customer = store.customers.find((item) => item.id === id)
   if (!customer) return <NotFound />
+  const ledger = result.data
+  if (!ledger) return <section className="panel"><Waiting error={result.error} retry={result.retry} /></section>
 
-  const stats = customerStats(store.ledger, customer, company)
+  const stats = customerStats(ledger, customer, company)
   const buckets = ageBuckets(stats.bills)
   const billLink = (ref: string) => {
-    const bill = store.ledger.bills.find((item) => item.ref === ref)
+    const bill = ledger.bills.find((item) => item.ref === ref)
     return bill?.no ?? ref
   }
 
@@ -42,7 +47,7 @@ export function CustomerPage() {
     }
     if (bill.cancelled) rows.push({ d: bill.cancelled.on, step: 2, ref: bill.no, desc: <span className="tag">{t.cancelledLine(bill.cancelled.reason)}</span>, dr: 0, cr: bill.amount })
   }
-  const payments = store.ledger.payments.filter((payment) => payment.customer === id && inCompany(company)(payment))
+  const payments = ledger.payments.filter((payment) => payment.customer === id && inCompany(company)(payment))
   for (const payment of payments) {
     const numbers = payment.alloc.map((item) => billLink(item.bill)).join(', ')
     const cheque = payment.cheque
@@ -64,7 +69,7 @@ export function CustomerPage() {
   const used = limitUsed(stats.all, customer.limit)
   // FR-34: credit per company, offered against that company's open bills.
   const credits = customer.companies.filter((name) => !company || name === company)
-    .map((name) => ({ name, amount: shopCredit(store.ledger.payments, customer.id, name), open: stats.bills.some((bill) => bill.company === name && bill.balance > 0) }))
+    .map((name) => ({ name, amount: shopCredit(ledger.payments, customer.id, name), open: stats.bills.some((bill) => bill.company === name && bill.balance > 0) }))
     .filter((item) => item.amount > 0)
   async function applyCredit(name: string) {
     setApplying(name)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { DateText, Pill } from '../components/ui'
+import { DateText, Pill, Waiting } from '../components/ui'
 import { CancelCreditNoteForm, CorrectBillForm, CreditNoteForm, describeChanges } from '../forms/BillForms'
 import { CancelBillForm, ReversePaymentForm } from '../forms/ConfirmForms'
 import { formatDate, formatMoney } from '../domain/format'
@@ -8,6 +8,7 @@ import { en } from '../i18n/en'
 import { useWorkspace } from '../shell/workspace'
 import { daysBetween, type CreditNote, type Payment } from '../domain/model'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 import { ChequeActions } from './ChequeActions'
 import { NotFound } from './NotFound'
 
@@ -21,8 +22,11 @@ export function BillPage() {
   const [cancelling, setCancelling] = useState(false)
   const [reversing, setReversing] = useState<Payment | null>(null)
   const [open, setOpen] = useState<'correct' | 'note' | CreditNote | null>(null)
-  const bill = store.ledger.bills.find((item) => item.ref === ref)
-  const customer = bill && store.ledger.customers.find((item) => item.id === bill.customer)
+  // NFR-1: just this bill, with every payment and credit note on it.
+  const result = useQuery('bill:' + ref, (queries) => queries.bill(ref))
+  if (result.data === undefined) return <section className="panel"><Waiting error={result.error} retry={result.retry} /></section>
+  const bill = result.data?.bills.find((item) => item.ref === ref)
+  const customer = bill && result.data?.customers.find((item) => item.id === bill.customer)
   if (!bill || !customer) return <NotFound />
 
   type Event = { d: string | null; text: string; note: string; tone: string }

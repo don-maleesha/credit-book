@@ -130,3 +130,21 @@ export function rupeesInput(cents: number) {
   if (!cents) return ''
   return cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)
 }
+
+/** NFR-1: lists come a page at a time. "51–100 of 1,234" with Previous and Next. */
+export function Pager({ offset, limit, total, onChange }: { offset: number; limit: number; total: number; onChange: (offset: number) => void }) {
+  if (total <= limit && offset === 0) return null
+  const last = Math.min(offset + limit, total)
+  return <nav className="pager" aria-label={en.pager.label}>
+    <span role="status">{en.pager.range(total ? offset + 1 : 0, last, total)}</span>
+    <button type="button" className="btn sm" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>{en.pager.previous}</button>
+    <button type="button" className="btn sm" disabled={last >= total} onClick={() => onChange(offset + limit)}>{en.pager.next}</button>
+  </nav>
+}
+
+/** Shown in place of a list or page until its data arrives, or when it could not be loaded. */
+export function Waiting({ error, retry }: { error?: string; retry?: () => void }) {
+  if (error) return <div className="empty"><p role="alert" style={{ margin: '0 0 10px' }}>{error}</p>
+    {retry && <button type="button" className="btn" onClick={retry}>{en.app.retry}</button>}</div>
+  return <div className="empty" role="status">{en.app.loading}</div>
+}

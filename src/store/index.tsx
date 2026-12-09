@@ -3,9 +3,8 @@ import { demoBanks, demoCompanies } from './demoData'
 import { formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import { sriLankaDate } from '../domain/ledger'
-import { addDays, compute, daysBetween, isActive, unapplied, type BillFields, type BillRecord, type Cheque, type ChequeStatus, type CreditNote, type Customer, type Ledger, type Payment } from '../domain/model'
-import type { Catalog } from '../domain/catalog'
-import type { Snapshot } from '../api'
+import { addDays, compute, daysBetween, isActive, unapplied, type BillFields, type BillRecord, type Cheque, type ChequeStatus, type CreditNote, type Customer, type Payment } from '../domain/model'
+import { ledgerQueries, type Queries } from '../domain/queries'
 
 export type NewBill = { customer: string; company: string; no: string; amount: number; date: string; days: number }
 export type NewCustomer = Omit<Customer, 'id' | 'blacklist'>
@@ -58,7 +57,11 @@ export type Store = {
   /** BR-7: digits in a cheque number (a setting, 6 by default). */
   chequeLength: number
   routes: string[]
-  ledger: Ledger
+  /** Every shop (FR-6). Bills and payments are asked for screen by screen through queries (NFR-1). */
+  customers: Customer[]
+  queries: Queries
+  /** Answers already asked for since the last change, so two parts of a screen share one request. */
+  cache: Map<string, Promise<unknown>>
   can: Abilities
   /** The system reference the next bill will get (shown as "assigned on save"). */
   nextRef: string
@@ -135,10 +138,13 @@ export function useDemoStore(): Store {
       demo: true, today, distributor: '',
       user: { name: 'Test mode', isOwner: true },
       companies: state.companies.filter((company) => company.active).map((company) => company.name),
-      banks: state.banks.filter((bank) => bank.active).map((bank) => bank.name), chequeLength: 6, routes: [...new Set(state.customers.map((customer) => customer.route).filter(Boolean))], ledger,
+      banks: state.banks.filter((bank) => bank.active).map((bank) => bank.name), chequeLength: 6, routes: [...new Set(state.customers.map((customer) => customer.route).filter(Boolean))],
+      customers: state.customers, queries: ledgerQueries(ledger, today), cache: new Map(),
       can: { cheques: true, cancelBill: true },
       nextRef: nextReference(state.bills),
       async addBill(input) {
+        const existing = state.bills.find((bill) => bill.company === input.company && bill.no.toLowerCase() === input.no.toLowerCase())
+        if (existing) throw new Error(en.newBill.duplicate(input.no, input.company, existing.ref))
         const ref = nextReference(state.bills)
         const bill: BillRecord = { ref, no: input.no, company: input.company, customer: input.customer, date: input.date, due: addDays(input.date, input.days), amount: input.amount }
         setState((current) => ({ ...current, bills: [...current.bills, bill] }))
@@ -353,85 +359,6 @@ export function useDemoStore(): Store {
       reset() { setState(emptyState()) },
     }
   }, [state, today])
-}
-
-/** Maps the server's dashboard and catalog to the screen model. */
-export function ledgerFromServer(snapshot: Snapshot, catalog: Catalog, today: string) {
-  const companyName = new Map(catalog.companies.map((company) => [company.id, company.name]))
-  const customers: Customer[] = catalog.customers.map((customer) => ({
-    id: String(customer.id), name: customer.shop, town: customer.town, owner: customer.ownerName || '—',
-    phone: customer.phone || '—', route: customer.route, limit: customer.creditLimit, days: customer.creditPeriod,
-    companies: customer.companyIds.map((id) => companyName.get(id) ?? '').filter(Boolean),
-    blacklist: customer.blacklist ? {
-      reason: customer.blacklist.reason, on: customer.blacklist.on,
-      companies: customer.blacklist.companyIds.length ? customer.blacklist.companyIds.map((id) => companyName.get(id) ?? '').filter(Boolean) : undefined,
-    } : undefined,
-  }))
-  // Bills entered before shops were registered carry only a shop name.
-  for (const bill of snapshot.bills) {
-    if (bill.customerId || customers.some((customer) => customer.id === 'shop:' + bill.shop)) continue
-    customers.push({ id: 'shop:' + bill.shop, name: bill.shop, town: '', owner: '—', phone: '—', route: '', limit: 0, days: 0, companies: [bill.company] })
-  }
-  const fields = (value: NonNullable<Snapshot['corrections']>[number]['before']): BillFields => ({
-    no: value.billNo ?? '', date: value.billDate ?? '', amount: value.amount, days: value.creditPeriod ?? 0,
-  })
-  const corrections = new Map<string, BillRecord['corrections']>()
-  for (const item of snapshot.corrections ?? []) {
-    corrections.set(item.bill, [...(corrections.get(item.bill) ?? []), { on: item.on, reason: item.reason ?? '', before: fields(item.before), after: fields(item.after) }])
-  }
-  const bills: BillRecord[] = snapshot.bills.map((bill) => ({
-    ref: bill.reference, no: bill.billNo ?? bill.reference, company: bill.company,
-    customer: bill.customerId ? String(bill.customerId) : 'shop:' + bill.shop,
-    date: bill.billDate, due: bill.dueDate, amount: bill.amount,
-    cancelled: bill.cancelled ?? undefined,
-    corrections: corrections.get(bill.reference),
-  }))
-  const customerOf = new Map(bills.map((bill) => [bill.ref, bill]))
-  const states: Record<string, ChequeStatus> = { in_hand: 'Received', deposited: 'Deposited', cleared: 'Cleared', bounced: 'Bounced' }
-  const grouped = new Map<string, Payment>()
-  if (snapshot.payments) {
-    // Since migration 202612090001 the server sends whole payments, with cheque details and reversals.
-    for (const payment of snapshot.payments) {
-      const first = customerOf.get(payment.allocations[0]?.bill ?? '')
-      const cheque = payment.cheque
-      grouped.set(payment.reference, {
-        id: payment.reference, date: payment.receivedOn,
-        customer: payment.customerId ? String(payment.customerId) : first?.customer ?? '',
-        company: payment.company ?? first?.company ?? '',
-        method: payment.method === 'cash' ? 'Cash' : 'Cheque', amount: payment.amount,
-        alloc: payment.allocations.map((item) => ({ bill: item.bill, amount: item.amount })),
-        cheque: cheque ? {
-          no: cheque.no, bank: cheque.bank, date: cheque.date, status: states[payment.state] ?? 'Received',
-          deposited: cheque.depositedOn ?? undefined, cleared: cheque.clearedOn ?? undefined, bounced: cheque.bouncedOn ?? undefined,
-          reason: cheque.bounceReason ?? undefined, branch: cheque.branch ?? undefined, redepositOf: cheque.redepositOf ?? undefined,
-        } : payment.method === 'cheque' ? { no: '', bank: '', date: '', status: states[payment.state] ?? 'Received' } : undefined,
-        reversed: payment.reversed ?? undefined,
-      })
-    }
-  } else {
-    // Older servers: put the pieces of one payment (one per bill) back together, keyed by its reference.
-    snapshot.allocations.forEach((allocation, index) => {
-      const key = allocation.paymentReference ?? `A${index + 1}`
-      const piece = { bill: allocation.billReference, amount: allocation.amount }
-      const existing = grouped.get(key)
-      if (existing) {
-        existing.amount += allocation.amount
-        existing.alloc.push(piece)
-        return
-      }
-      const bill = customerOf.get(allocation.billReference)
-      grouped.set(key, {
-        id: key, date: allocation.receivedOn ?? null, customer: bill?.customer ?? '', company: bill?.company ?? '',
-        method: allocation.state === 'cash' ? 'Cash' : 'Cheque', amount: allocation.amount, alloc: [piece],
-        cheque: allocation.state === 'cash' ? undefined : { no: '', bank: '', date: '', status: states[allocation.state] },
-      })
-    })
-  }
-  const payments = [...grouped.values()]
-  const creditNotes: CreditNote[] = (snapshot.creditNotes ?? []).map((note) => ({
-    id: note.reference, bill: note.bill, amount: note.amount, reason: note.reason, date: note.issuedOn, cancelled: note.cancelled ?? undefined,
-  }))
-  return { ledger: compute(customers, bills, payments, today, creditNotes), records: bills }
 }
 
 export { nextReference }

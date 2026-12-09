@@ -41,7 +41,8 @@ export type Payment = {
   company: string
   method: 'Cash' | 'Cheque'
   amount: number
-  alloc: { bill: string; amount: number }[]
+  /** no is the bill's printed number, sent with lists so they can name the bills without loading them. */
+  alloc: { bill: string; amount: number; no?: string }[]
   cheque?: Cheque
   /** FR-35: reversed by the owner. The payment stays visible, struck through, and no longer counts. */
   reversed?: { reason: string; on: string }
@@ -70,6 +71,9 @@ export type Correction = { on: string; reason: string; before: BillFields; after
 export type CreditNote = { id: string; bill: string; amount: number; reason: string; date: string; cancelled?: { reason: string; on: string } }
 
 export type BillStatus = 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled'
+/** Tabs of the bill list and the cheque list. */
+export type BillFilter = 'All' | BillStatus
+export type ChequeTab = ChequeStatus | 'All'
 
 export type Bill = BillRecord & {
   paid: number

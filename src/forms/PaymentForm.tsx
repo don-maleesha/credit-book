@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
-import { Blacklisted, Modal, parseRupees, Req, rupeesInput } from '../components/ui'
+import { useState } from 'react'
+import { Blacklisted, Modal, parseRupees, Req, rupeesInput, Waiting } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatMoney, formatShortDate } from '../domain/format'
 import { en } from '../i18n/en'
 import { allocate, chequeWarnings, dealsWith, earlierCheque, normalizeChequeNumber, shopCredit } from '../domain/model'
+import { scopeSummary } from '../domain/queries'
 import { useCompany } from '../shell/company'
 import { useStore, type NewPayment } from '../store'
+import { useQuery } from '../store/query'
 
 const t = en.payment
 
@@ -13,29 +15,50 @@ const t = en.payment
 export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }: { bill?: string; customer?: string; onClose: () => void }) {
   const store = useStore()
   const { company: scope } = useCompany()
+  // Starts with the bill it was opened from, else the shop it was opened from, else the most overdue shop.
+  const focus = useQuery(focusRef ? 'bill:' + focusRef : null, (queries) => queries.bill(focusRef!))
+  const summary = useQuery(focusRef || customerHint ? null : 'summary', (queries) => queries.summary())
+  const focusBill = focus.data?.bills.find((bill) => bill.ref === focusRef)
+  const waiting = focusRef ? focus.data === undefined && !focus.error : !customerHint && summary.data === undefined && !summary.error
+  if (waiting) return <Modal title={t.title} titleId="payTitle" onClose={onClose} onSubmit={() => undefined} submitLabel={t.submit} busy>
+    <p role="status" style={{ margin: 0 }}>{en.app.loading}</p>
+  </Modal>
+  const worst = summary.data && scopeSummary(summary.data, scope).followUp[0]
+  const customer = focusBill?.customer ?? customerHint ?? worst?.customer ?? store.customers[0]?.id ?? ''
+  return <PaymentFields focus={focusBill && { ref: focusBill.ref, company: focusBill.company }} customer={customer} onClose={onClose} />
+}
+
+function PaymentFields({ focus, customer: startCustomer, onClose }: { focus?: { ref: string; company: string }; customer: string; onClose: () => void }) {
+  const store = useStore()
+  const { company: scope } = useCompany()
   const toast = useToast()
-  const { customers, bills } = store.ledger
+  const customers = store.customers
   const [requestKey] = useState(() => crypto.randomUUID())
+  const [party, setParty] = useState<{ customer: string; company: string | null }>({ customer: startCustomer, company: focus?.company ?? null })
+  const customerId = party.customer
+  const customer = customers.find((item) => item.id === customerId)
+  const own = customer?.companies ?? []
 
-  const start = useMemo(() => {
-    const focus = focusRef ? bills.find((bill) => bill.ref === focusRef) : undefined
-    const worst = bills.filter((bill) => (!scope || bill.company === scope) && bill.balance > 0).sort((a, b) => b.late - a.late)[0]
-    const customer = focus?.customer ?? customerHint ?? worst?.customer ?? customers[0]?.id ?? ''
-    const oldest = bills.filter((bill) => bill.customer === customer && bill.balance > 0).sort((a, b) => (a.date < b.date ? -1 : 1))[0]
-    const company = focus?.company ?? (scope || oldest?.company || '')
-    const own = customers.find((item) => item.id === customer)?.companies ?? []
-    return { customer, company: own.includes(company) ? company : own[0] ?? '' }
-    // Only on open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // NFR-1: just this shop's bills and payments.
+  const shop = useQuery(customerId ? 'customer:' + customerId : null, (queries) => queries.customer(customerId))
+  const bills = shop.data?.bills ?? []
+  const byDate = (a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)
+  // Until a company is chosen: the one in view, else the company of the shop's oldest open bill.
+  const oldest = bills.filter((bill) => bill.customer === customerId && bill.balance > 0).sort(byDate)[0]
+  const wanted = party.company ?? (scope || oldest?.company || '')
+  const company = own.includes(wanted) ? wanted : own[0] ?? ''
+  const openBills = bills.filter((bill) => bill.customer === customerId && bill.company === company && bill.balance > 0).sort(byDate)
 
-  const [customerId, setCustomerId] = useState(start.customer)
-  const [company, setCompany] = useState(start.company)
+  // Ticked bills and the amount start from the shop's open bills, or the one bill the form was opened from.
+  const partyKey = customerId + '|' + company
+  const focused = focus && focus.company === company ? openBills.find((bill) => bill.ref === focus.ref) : undefined
+  const [tickedState, setTicked] = useState<{ key: string; refs: Set<string> }>()
+  const [amountState, setAmount] = useState<{ key: string; value: string }>()
+  const ticked = tickedState?.key === partyKey ? tickedState.refs : new Set(focused ? [focused.ref] : openBills.map((bill) => bill.ref))
+  const amount = amountState?.key === partyKey ? amountState.value
+    : shop.data ? rupeesInput(focused ? focused.balance : openBills.reduce((total, bill) => total + bill.balance, 0)) : ''
+
   const [method, setMethod] = useState<'Cash' | 'Cheque'>('Cash')
-  const openBills = bills.filter((bill) => bill.customer === customerId && bill.company === company && bill.balance > 0)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-  const [ticked, setTicked] = useState(() => new Set(focusRef ? [focusRef] : openBills.map((bill) => bill.ref)))
-  const [amount, setAmount] = useState(() => rupeesInput(focusRef ? openBills.find((bill) => bill.ref === focusRef)?.balance ?? 0 : openBills.reduce((total, bill) => total + bill.balance, 0)))
   const [date, setDate] = useState(store.today)
   const [chequeNo, setChequeNo] = useState('')
   const [bank, setBank] = useState(store.banks[0] ?? '')
@@ -46,32 +69,27 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
   const [accepted, setAccepted] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const customer = customers.find((item) => item.id === customerId)
   const cents = parseRupees(amount)
   const { plan, left } = allocate(openBills, ticked, cents)
-  const credit = shopCredit(store.ledger.payments, customerId, company)
+  const credit = shopCredit(shop.data?.payments ?? [], customerId, company)
   // BR-7: show the earlier payment with the same cheque; a returned one can be presented again.
   const typedNo = method === 'Cheque' ? normalizeChequeNumber(chequeNo, store.chequeLength) : null
-  const earlier = typedNo && bank ? earlierCheque(store.ledger.payments, typedNo, bank) : undefined
+  const lookup = useQuery(typedNo && bank ? `cheque:${typedNo}|${bank}` : null, (queries) => queries.chequeLookup(typedNo!, bank))
+  const earlier = typedNo && bank ? earlierCheque(lookup.data ?? [], typedNo, bank) : undefined
   const canRedeposit = earlier?.cheque?.status === 'Bounced' && earlier.customer === customerId
 
-  function changeParty(nextCustomer: string, nextCompany: string) {
-    const own = customers.find((item) => item.id === nextCustomer)?.companies ?? []
-    const validCompany = own.includes(nextCompany) ? nextCompany : own[0] ?? ''
-    const next = bills.filter((bill) => bill.customer === nextCustomer && bill.company === validCompany && bill.balance > 0)
-    setCustomerId(nextCustomer)
-    setCompany(validCompany)
-    setTicked(new Set(next.map((bill) => bill.ref)))
-    setAmount(rupeesInput(next.reduce((total, bill) => total + bill.balance, 0)))
+  function changeParty(nextCustomer: string, nextCompany: string | null) {
+    setParty({ customer: nextCustomer, company: nextCompany })
   }
   function toggle(ref: string, on: boolean) {
     const next = new Set(ticked)
     if (on) next.add(ref)
     else next.delete(ref)
-    setTicked(next)
+    setTicked({ key: partyKey, refs: next })
   }
 
   async function save() {
+    if (!shop.data) return
     if (cents <= 0) return setMessage({ text: t.noAmount })
     if (!plan.length) return setMessage({ text: t.noTick })
     if ((date || store.today) > store.today) return setMessage({ text: t.futureDate })
@@ -80,14 +98,23 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
       const no = normalizeChequeNumber(chequeNo, store.chequeLength)
       if (!no) return setMessage({ text: t.badCheque(store.chequeLength) })
       if (!bank) return setMessage({ text: store.banks.length ? t.noBank : t.noBanks })
-      const redepositOf = canRedeposit && redeposit ? earlier!.id : undefined
+      // Asked again when saving, so a cheque entered a moment ago elsewhere is not missed.
+      let same
+      try {
+        same = await store.queries.chequeLookup(no, bank)
+      } catch {
+        return setMessage({ text: en.app.queryFailed })
+      }
+      const previous = earlierCheque(same, no, bank)
+      const presentedAgain = previous?.cheque?.status === 'Bounced' && previous.customer === customerId
+      const redepositOf = presentedAgain && redeposit ? previous!.id : undefined
       cheque = { no, bank, branch: branch.trim(), date: chequeDate || store.today, redepositOf }
       // Saying it is the returned cheque presented again answers the duplicate warning.
-      const warnings = chequeWarnings(store.ledger.payments, no, bank, cheque.date, store.today).filter((warning) => !(warning === 'duplicate' && redepositOf))
+      const warnings = chequeWarnings(same, no, bank, cheque.date, store.today).filter((warning) => !(warning === 'duplicate' && redepositOf))
       const key = warnings.join() + no + bank + cheque.date
       if (warnings.length && accepted !== key) {
         setAccepted(key)
-        const texts = warnings.map((warning) => warning === 'duplicate' && earlier?.cheque ? `${t.warnings.duplicate} ${t.earlier(earlier.id, en.cheques.tabs[earlier.cheque.status])}` : t.warnings[warning])
+        const texts = warnings.map((warning) => warning === 'duplicate' && previous?.cheque ? `${t.warnings.duplicate} ${t.earlier(previous.id, en.cheques.tabs[previous.cheque.status])}` : t.warnings[warning])
         return setMessage({ text: `${texts.join(' ')} ${t.acceptWarning}`, tone: 'warn' })
       }
     }
@@ -125,7 +152,7 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
       </div></div>
     <div className="frow">
       <div className="field"><label htmlFor="pAmt">{t.amount} <Req /></label>
-        <input id="pAmt" aria-required="true" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
+        <input id="pAmt" aria-required="true" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount({ key: partyKey, value: event.target.value })} /></div>
       <div className="field"><label htmlFor="pDate">{t.receivedOn} <Req /></label>
         <input id="pDate" aria-required="true" type="date" max={store.today} value={date} onChange={(event) => setDate(event.target.value)} /></div>
     </div>
@@ -149,7 +176,7 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
     {credit > 0 && <span className="tag">{t.creditNow(formatMoney(credit), company)}</span>}
     <div className="alloc"><div className="alloc-h"><span>{t.apply}</span>
       <span className={left > 0 ? 'warn' : 'ok'}>{left > 0 ? t.notApplied(formatMoney(left)) : t.fully}</span></div>
-      {openBills.length ? openBills.map((bill) => {
+      {!shop.data ? <Waiting error={shop.error} retry={shop.retry} /> : openBills.length ? openBills.map((bill) => {
         const applied = plan.find((item) => item.bill === bill.ref)
         return <label key={bill.ref}>
           <input type="checkbox" checked={ticked.has(bill.ref)} onChange={(event) => toggle(bill.ref, event.target.checked)} />

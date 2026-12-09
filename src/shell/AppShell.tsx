@@ -4,8 +4,9 @@ import { Icon, type IconName } from '../components/Icon'
 import { useToast } from '../components/Toast'
 import { formatDate } from '../domain/format'
 import { en } from '../i18n/en'
-import { daysBetween, inCompany } from '../domain/model'
+import { scopeSummary } from '../domain/queries'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 import { useCompany } from './company'
 
 type MenuItem = { to: string; label: string; short?: string; icon: IconName }
@@ -24,12 +25,12 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   const store = useStore()
   const { company } = useCompany()
   const toast = useToast()
-  const scoped = inCompany(company)
+  const summary = useQuery('summary', (queries) => queries.summary(), true).data
+  const scoped = summary && scopeSummary(summary, company)
   const items = store.user.isOwner ? [...menu, { to: '/settings', label: en.nav.settings, icon: 'settings' as const }] : menu
   const counts: Record<string, number> = {
-    '/bills': store.ledger.bills.filter((bill) => scoped(bill) && bill.status === 'Overdue').length,
-    '/cheques': store.ledger.payments.filter((payment) => scoped(payment) && !payment.reversed && payment.cheque?.status === 'Received'
-      && payment.cheque.date && daysBetween(payment.cheque.date, store.today) <= 0).length,
+    '/bills': scoped?.overdueBills ?? 0,
+    '/cheques': scoped?.ready ?? 0,
   }
 
   const link = (item: MenuItem, tab: boolean) =>

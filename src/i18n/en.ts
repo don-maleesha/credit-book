@@ -24,6 +24,14 @@ export const en = {
     goHome: 'Go to the dashboard',
     noCustomers: 'No customers yet. Add the first shop with + New customer.',
     noAgeing: 'Nothing outstanding yet.',
+    queryFailed: 'Could not load this. Check your connection and try again.',
+    noAccess: 'Your account cannot see this. Ask the owner to check your staff role.',
+  },
+  pager: {
+    label: 'Pages',
+    range: (from: number, to: number, total: number) => `${from.toLocaleString('en-LK')}–${to.toLocaleString('en-LK')} of ${total.toLocaleString('en-LK')}`,
+    previous: 'Previous',
+    next: 'Next',
   },
   nav: {
     dashboard: 'Dashboard',

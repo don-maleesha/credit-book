@@ -29,7 +29,7 @@ export function Settings() {
       (error: Error) => { if (request === latest.current) setFailed(error.message) },
     )
   }, [admin, store.user.isOwner])
-  useEffect(load, [load, store.ledger])
+  useEffect(load, [load, store])
 
   if (!store.user.isOwner) return <NotFound />
 

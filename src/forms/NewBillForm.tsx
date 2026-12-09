@@ -8,6 +8,7 @@ import { en } from '../i18n/en'
 import { addDays, dealsWith, limitUsed, sumBalance } from '../domain/model'
 import { useCompany } from '../shell/company'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 
 const t = en.newBill
 
@@ -17,7 +18,7 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
   const { company: scope } = useCompany()
   const navigate = useNavigate()
   const toast = useToast()
-  const { customers, bills } = store.ledger
+  const customers = store.customers
   const inScope = customers.filter((item) => item.id === initialCustomer || dealsWith(item, scope))
 
   // FR-10: either order. Pick the company first and the shop list shows only its shops;
@@ -53,9 +54,8 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
   async function save() {
     const printed = no.trim()
     if (!customer || !company) return setMessage(t.noShop)
+    // A printed number already used with this company is refused when saving (FR-12).
     if (!printed) return setMessage(t.noNumber)
-    const existing = bills.find((bill) => bill.company === company && bill.no.toLowerCase() === printed.toLowerCase())
-    if (existing) return setMessage(t.duplicate(printed, company, existing.ref))
     if (cents <= 0) return setMessage(t.noAmount)
     if ((date || store.today) > store.today) return setMessage(t.futureDate)
     setBusy(true)
@@ -103,9 +103,10 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
 
 /** "{Shop} owes Rs X now, Rs Y with this bill. That is N% of the Rs L credit limit." A warning only. */
 function CreditNote({ customerId, amount }: { customerId: string; amount: number }) {
-  const { ledger } = useStore()
-  const customer = ledger.customers.find((item) => item.id === customerId)!
-  const shopBills = ledger.bills.filter((bill) => bill.customer === customerId)
+  const store = useStore()
+  const customer = store.customers.find((item) => item.id === customerId)!
+  const shopBills = useQuery('customer:' + customerId, (queries) => queries.customer(customerId)).data?.bills
+  if (!shopBills) return <>{en.app.loading}</>
   const owed = sumBalance(shopBills)
   const after = owed + amount
   const used = limitUsed(after, customer.limit)

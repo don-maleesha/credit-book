@@ -15,7 +15,7 @@ export function BounceForm({ payment, onClose }: { payment: Payment; onClose: ()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const cheque = payment.cheque!
-  const numbers = payment.alloc.map((item) => store.ledger.bills.find((bill) => bill.ref === item.bill)?.no ?? item.bill)
+  const numbers = payment.alloc.map((item) => item.no ?? item.bill)
 
   async function save() {
     setBusy(true)
@@ -106,8 +106,8 @@ export function ReversePaymentForm({ payment, onClose }: { payment: Payment; onC
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const shop = store.ledger.customers.find((customer) => customer.id === payment.customer)?.name ?? ''
-  const numbers = payment.alloc.map((item) => store.ledger.bills.find((bill) => bill.ref === item.bill)?.no ?? item.bill)
+  const shop = store.customers.find((customer) => customer.id === payment.customer)?.name ?? ''
+  const numbers = payment.alloc.map((item) => item.no ?? item.bill)
 
   async function save() {
     if (!reason.trim()) return setMessage(t.noReason)
