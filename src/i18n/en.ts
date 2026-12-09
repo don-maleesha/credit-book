@@ -410,6 +410,8 @@ export const en = {
   },
   payment: {
     title: 'Record payment',
+    noShop: 'Pick the shop that paid.',
+    pickShop: 'Pick a shop to see its open bills.',
     paidBy: 'Paid by',
     cash: 'Cash',
     cheque: 'Cheque',

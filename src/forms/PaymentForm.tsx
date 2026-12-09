@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ShopPicker } from '../components/ShopPicker'
 import { Blacklisted, Modal, parseRupees, Req, rupeesInput, Waiting } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatMoney, formatShortDate } from '../domain/format'
@@ -13,9 +14,8 @@ const t = en.payment
 
 /** Prototype openPay()/drawPay(): one payment covers one company, applied oldest first (UX-6). */
 export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }: { bill?: string; customer?: string; onClose: () => void }) {
-  const store = useStore()
   const { company: scope } = useCompany()
-  // Starts with the bill it was opened from, else the shop it was opened from, else the most overdue shop.
+  // Starts with the bill it was opened from, else the shop it was opened from, else the most overdue shop, else no shop.
   const focus = useQuery(focusRef ? 'bill:' + focusRef : null, (queries) => queries.bill(focusRef!))
   const summary = useQuery(focusRef || customerHint ? null : 'summary', (queries) => queries.summary())
   const focusBill = focus.data?.bills.find((bill) => bill.ref === focusRef)
@@ -24,7 +24,7 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
     <p role="status" style={{ margin: 0 }}>{en.app.loading}</p>
   </Modal>
   const worst = summary.data && scopeSummary(summary.data, scope).followUp[0]
-  const customer = focusBill?.customer ?? customerHint ?? worst?.customer ?? store.customers[0]?.id ?? ''
+  const customer = focusBill?.customer ?? customerHint ?? worst?.customer ?? ''
   return <PaymentFields focus={focusBill && { ref: focusBill.ref, company: focusBill.company }} customer={customer} onClose={onClose} />
 }
 
@@ -46,7 +46,9 @@ function PaymentFields({ focus, customer: startCustomer, onClose }: { focus?: { 
   // Until a company is chosen: the one in view, else the company of the shop's oldest open bill.
   const oldest = bills.filter((bill) => bill.customer === customerId && bill.balance > 0).sort(byDate)[0]
   const wanted = party.company ?? (scope || oldest?.company || '')
-  const company = own.includes(wanted) ? wanted : own[0] ?? ''
+  // FR-10, as on the new bill form: with a shop picked, only its companies; without one, the company limits the shops.
+  const company = customer ? (own.includes(wanted) ? wanted : own[0] ?? '') : wanted
+  const companyOptions = customer ? own : scope ? [scope] : store.companies
   const openBills = bills.filter((bill) => bill.customer === customerId && bill.company === company && bill.balance > 0).sort(byDate)
 
   // Ticked bills and the amount start from the shop's open bills, or the one bill the form was opened from.
@@ -80,6 +82,7 @@ function PaymentFields({ focus, customer: startCustomer, onClose }: { focus?: { 
 
   function changeParty(nextCustomer: string, nextCompany: string | null) {
     setParty({ customer: nextCustomer, company: nextCompany })
+    setMessage({ text: '' })
   }
   function toggle(ref: string, on: boolean) {
     const next = new Set(ticked)
@@ -89,6 +92,7 @@ function PaymentFields({ focus, customer: startCustomer, onClose }: { focus?: { 
   }
 
   async function save() {
+    if (!customer || !company) return setMessage({ text: t.noShop })
     if (!shop.data) return
     if (cents <= 0) return setMessage({ text: t.noAmount })
     if (!plan.length) return setMessage({ text: t.noTick })
@@ -130,19 +134,20 @@ function PaymentFields({ focus, customer: startCustomer, onClose }: { focus?: { 
     }
   }
 
-  const customerOptions = customers.filter((item) => item.id === customerId || dealsWith(item, scope))
-  return <Modal title={t.title} titleId="payTitle" onClose={onClose} onSubmit={save} message={message.text} messageTone={message.tone} submitLabel={t.submit} busy={busy} focus="pAmt">
+  const inScope = customers.filter((item) => item.id === customerId || dealsWith(item, scope))
+  const customerOptions = company ? inScope.filter((item) => item.companies.includes(company)) : inScope
+  return <Modal title={t.title} titleId="payTitle" onClose={onClose} onSubmit={save} message={message.text} messageTone={message.tone} submitLabel={t.submit} busy={busy} focus={startCustomer ? 'pAmt' : 'pCo'}>
     <div className="frow">
-      <div className="field"><label htmlFor="pCust">{en.forms.customer} <Req /></label>
-        <select id="pCust" aria-required="true" value={customerId} onChange={(event) => changeParty(event.target.value, company)}>
-          {customerOptions.map((item) => <option key={item.id} value={item.id}>{item.name}, {item.town}</option>)}
-        </select>
-        {customer?.blacklist && <span><Blacklisted customer={customer} reason /></span>}
-      </div>
       <div className="field"><label htmlFor="pCo">{en.forms.company} <Req /></label>
         <select id="pCo" aria-required="true" value={company} onChange={(event) => changeParty(customerId, event.target.value)}>
-          {(customer?.companies ?? []).map((name) => <option key={name}>{name}</option>)}
+          {!company && <option value="">{en.forms.anyCompany}</option>}
+          {companyOptions.map((name) => <option key={name}>{name}</option>)}
         </select></div>
+      <div className="field"><label htmlFor="pCust">{en.forms.customer} <Req /></label>
+        <ShopPicker id="pCust" shops={customerOptions} value={customerId} onChange={(id) => changeParty(id, company || null)} company={company} allShops={inScope} />
+        <span className="tag">{company ? en.shopPicker.forCompany(customerOptions.length, company) : en.shopPicker.help}</span>
+        {customer?.blacklist && <span><Blacklisted customer={customer} reason /></span>}
+      </div>
     </div>
     <div className="field"><span className="label" id="pMethod">{t.paidBy}</span>
       <div className="seg" role="radiogroup" aria-labelledby="pMethod" style={store.can.cheques ? undefined : { alignSelf: 'flex-start' }}>
@@ -175,8 +180,8 @@ function PaymentFields({ focus, customer: startCustomer, onClose }: { focus?: { 
       : <span className="tag warn">{t.earlier(earlier.id, en.cheques.tabs[earlier.cheque.status])}</span>)}
     {credit > 0 && <span className="tag">{t.creditNow(formatMoney(credit), company)}</span>}
     <div className="alloc"><div className="alloc-h"><span>{t.apply}</span>
-      <span className={left > 0 ? 'warn' : 'ok'}>{left > 0 ? t.notApplied(formatMoney(left)) : t.fully}</span></div>
-      {!shop.data ? <Waiting error={shop.error} retry={shop.retry} /> : openBills.length ? openBills.map((bill) => {
+      {customer && <span className={left > 0 ? 'warn' : 'ok'}>{left > 0 ? t.notApplied(formatMoney(left)) : t.fully}</span>}</div>
+      {!customer ? <div className="none">{t.pickShop}</div> : !shop.data ? <Waiting error={shop.error} retry={shop.retry} /> : openBills.length ? openBills.map((bill) => {
         const applied = plan.find((item) => item.bill === bill.ref)
         return <label key={bill.ref}>
           <input type="checkbox" checked={ticked.has(bill.ref)} onChange={(event) => toggle(bill.ref, event.target.checked)} />
