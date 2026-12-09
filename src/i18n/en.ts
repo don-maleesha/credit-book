@@ -320,6 +320,7 @@ export const en = {
     noNumber: 'Enter the printed bill number.',
     duplicate: (no: string, company: string, ref: string) => `Bill number ${no} already exists for ${company} (${ref}). Check the printed bill.`,
     noAmount: 'Enter the bill amount.',
+    futureDate: 'The bill date cannot be after today.',
     submit: 'Save bill',
     saved: (no: string, shop: string, amount: string, due: string) => `Bill ${no} added for ${shop}, ${amount} due ${due}`,
   },
@@ -345,6 +346,8 @@ export const en = {
     noBills: (shop: string, company: string) => `${shop} has no open ${company} bills.`,
     noAmount: 'Enter the amount received.',
     noTick: 'Tick at least one bill to apply this payment to.',
+    // Only the cheque date can be later (post-dated); the day it was received cannot.
+    futureDate: 'The date received cannot be after today. For a post-dated cheque, set the later date as the cheque date.',
     // SRS BR-7: exactly 6 digits (a setting).
     badCheque: (digits: number) => `Cheque number must be ${digits} digits.`,
     chequePlaceholderDigits: (digits: number) => `${digits} digits`,

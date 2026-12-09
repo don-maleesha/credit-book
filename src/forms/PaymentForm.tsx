@@ -74,6 +74,7 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
   async function save() {
     if (cents <= 0) return setMessage({ text: t.noAmount })
     if (!plan.length) return setMessage({ text: t.noTick })
+    if ((date || store.today) > store.today) return setMessage({ text: t.futureDate })
     let cheque: NonNullable<NewPayment['cheque']> | undefined
     if (method === 'Cheque') {
       const no = normalizeChequeNumber(chequeNo, store.chequeLength)
@@ -126,7 +127,7 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
       <div className="field"><label htmlFor="pAmt">{t.amount} <Req /></label>
         <input id="pAmt" aria-required="true" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
       <div className="field"><label htmlFor="pDate">{t.receivedOn} <Req /></label>
-        <input id="pDate" aria-required="true" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+        <input id="pDate" aria-required="true" type="date" max={store.today} value={date} onChange={(event) => setDate(event.target.value)} /></div>
     </div>
     {method === 'Cheque' && <div className="frow">
       <div className="field"><label htmlFor="pChq">{t.chequeNo} <Req /></label>

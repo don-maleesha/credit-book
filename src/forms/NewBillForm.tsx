@@ -62,6 +62,7 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
     const existing = bills.find((bill) => bill.company === company && bill.no.toLowerCase() === printed.toLowerCase())
     if (existing) return setMessage(t.duplicate(printed, company, existing.ref))
     if (cents <= 0) return setMessage(t.noAmount)
+    if ((date || store.today) > store.today) return setMessage(t.futureDate)
     setBusy(true)
     try {
       const ref = await store.addBill({ customer: customer.id, company, no: printed, amount: cents, date: date || store.today, days: period })
@@ -98,7 +99,7 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
     </div>
     <div className="frow">
       <div className="field"><label htmlFor="nbDate">{t.date} <Req /></label>
-        <input id="nbDate" aria-required="true" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+        <input id="nbDate" aria-required="true" type="date" max={store.today} value={date} onChange={(event) => setDate(event.target.value)} /></div>
       <div className="field"><label htmlFor="nbDays">{t.days} <Req /></label>
         <input id="nbDays" aria-required="true" type="number" min="0" step="1" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></div>
     </div>
