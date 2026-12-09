@@ -292,3 +292,12 @@ td.zero{color:var(--muted)}
   .app{display:block;padding:0}
   .panel{box-shadow:none}
 }
+
+/* Shop search (FR-10): an input with a list of matching shops under it. */
+.combo{position:relative}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;margin:0;padding:4px;list-style:none;background:var(--surface);
+  border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:260px;overflow-y:auto}
+.combo-list li{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:6px;cursor:pointer}
+.combo-list li.on{background:var(--surface-2)}
+.combo-list li b{font-weight:600}
+.combo-list .combo-none{cursor:default;color:var(--muted);font-size:.84rem}

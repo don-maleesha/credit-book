@@ -354,6 +354,16 @@ export const en = {
     customer: 'Customer',
     total: 'Total',
   },
+  shopPicker: {
+    label: 'Shops',
+    placeholder: 'Type a shop, town or route',
+    help: 'Pick a company first to see only its shops.',
+    forCompany: (count: number, company: string) => `${count} ${plural(count, 'shop deals', 'shops deal')} with ${company}.`,
+    noMatch: (text: string) => `No shops match "${text}".`,
+    none: 'No shops deal with this company yet.',
+    otherCompany: (shops: string[], company: string) => `Not with ${company}: ${shops.join('; ')}. Change the company to pick ${shops.length === 1 ? 'it' : 'one'}.`,
+    more: (count: number) => `${count} more. Keep typing to narrow the list.`,
+  },
   forms: {
     required: '(required)',
     requiredNote: 'Fields marked (required) must be filled in.',

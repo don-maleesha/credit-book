@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { ShopPicker } from '../components/ShopPicker'
 import { Blacklisted, Modal, parseRupees, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../format'
@@ -19,23 +20,22 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
   const { customers, bills } = store.ledger
   const inScope = customers.filter((item) => item.id === initialCustomer || dealsWith(item, scope))
 
-  const firstCustomer = initialCustomer ?? (inScope[0] ?? customers[0])?.id ?? ''
-  const firstCompanies = customers.find((item) => item.id === firstCustomer)?.companies ?? []
-  const [customerId, setCustomerId] = useState(firstCustomer)
-  const [company, setCompany] = useState(firstCompanies.includes(scope) ? scope : firstCompanies[0] ?? '')
-  // FR-10: whichever the user picks first limits the other list.
-  const [lead, setLead] = useState<'customer' | 'company' | null>(null)
+  // FR-10: either order. Pick the company first and the shop list shows only its shops;
+  // pick the shop first (or open from a shop's page) and the company list shows only that shop's companies.
+  const first = customers.find((item) => item.id === initialCustomer)
+  const [customerId, setCustomerId] = useState(first?.id ?? '')
+  const [company, setCompany] = useState(first ? (first.companies.includes(scope) ? scope : first.companies[0] ?? '') : scope)
   const [no, setNo] = useState('')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(store.today)
-  const [days, setDays] = useState(String(customers.find((item) => item.id === firstCustomer)?.days ?? 30))
+  const [days, setDays] = useState(String(first?.days ?? 30))
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
   const customer = customers.find((item) => item.id === customerId)
   const allCompanies = scope ? [scope] : store.companies
-  const customerOptions = lead === 'company' && company ? inScope.filter((item) => item.companies.includes(company)) : inScope
-  const companyOptions = customer && lead !== 'company' ? customer.companies : allCompanies
+  const companyOptions = customer ? customer.companies : allCompanies
+  const customerOptions = company ? inScope.filter((item) => item.companies.includes(company)) : inScope
 
   const cents = parseRupees(amount)
   const period = Math.max(0, parseInt(days) || 0)
@@ -43,16 +43,11 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
 
   function chooseCustomer(id: string) {
     setCustomerId(id)
-    setLead(id ? 'customer' : company ? 'company' : null)
     const next = customers.find((item) => item.id === id)
     if (next) {
       setDays(String(next.days))
       if (!next.companies.includes(company)) setCompany(next.companies[0] ?? '')
     }
-  }
-  function chooseCompany(name: string) {
-    setCompany(name)
-    if (!customer) setLead(name ? 'company' : null)
   }
 
   async function save() {
@@ -75,20 +70,18 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
     }
   }
 
-  return <Modal title={t.title} titleId="nbTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.submit} busy={busy} focus="nbAmt">
+  return <Modal title={t.title} titleId="nbTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.submit} busy={busy} focus={initialCustomer ? 'nbNo' : 'nbCo'}>
     <div className="frow">
-      <div className="field"><label htmlFor="nbCust">{en.forms.customer} <Req /></label>
-        <select id="nbCust" aria-required="true" value={customerId} onChange={(event) => chooseCustomer(event.target.value)}>
-          <option value="">{en.forms.chooseShop}</option>
-          {customerOptions.map((item) => <option key={item.id} value={item.id}>{item.name}, {item.town}</option>)}
-        </select>
-        {customer?.blacklist && <span><Blacklisted customer={customer} reason /></span>}
-      </div>
       <div className="field"><label htmlFor="nbCo">{en.forms.company} <Req /></label>
-        <select id="nbCo" aria-required="true" value={company} onChange={(event) => chooseCompany(event.target.value)}>
-          {!customer && <option value="">{en.forms.anyCompany}</option>}
+        <select id="nbCo" aria-required="true" value={company} onChange={(event) => setCompany(event.target.value)}>
+          {!company && <option value="">{en.forms.anyCompany}</option>}
           {companyOptions.map((name) => <option key={name}>{name}</option>)}
         </select></div>
+      <div className="field"><label htmlFor="nbCust">{en.forms.customer} <Req /></label>
+        <ShopPicker id="nbCust" shops={customerOptions} value={customerId} onChange={chooseCustomer} company={company} allShops={inScope} />
+        <span className="tag">{company ? en.shopPicker.forCompany(customerOptions.length, company) : en.shopPicker.help}</span>
+        {customer?.blacklist && <span><Blacklisted customer={customer} reason /></span>}
+      </div>
     </div>
     <div className="frow">
       <div className="field"><label htmlFor="nbNo">{t.printedNo} <Req /></label>
