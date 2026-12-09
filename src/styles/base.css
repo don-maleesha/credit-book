@@ -110,6 +110,8 @@ tr.struck td{text-decoration:line-through;color:var(--muted)}
 .tag.ok{color:var(--ok);font-weight:600}
 
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px}
+.toolbar + .toolbar{padding-top:0}
+.toolbar select,.toolbar input[type=date]{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 10px;font:inherit;font-size:.86rem}
 .search{flex:1 1 220px;min-width:0;max-width:340px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 12px;cursor:pointer;font-weight:500;font-size:.84rem}

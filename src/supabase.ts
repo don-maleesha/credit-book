@@ -24,7 +24,18 @@ export type ServerPayment = {
   allocations: { bill: string; amount: number }[]
 }
 
-export type Snapshot = { bills: Bill[]; allocations: Allocation[]; payments?: ServerPayment[] }
+/** Bill fields as the audit log records them (migration 202612100001). */
+type BillFieldsServer = { billNo: string | null; billDate: string | null; amount: number; creditPeriod: number | null }
+export type ServerCreditNote = { reference: string; bill: string; amount: number; reason: string; issuedOn: string; cancelled: { on: string; reason: string } | null }
+export type ServerCorrection = { bill: string; on: string; reason: string | null; before: BillFieldsServer; after: BillFieldsServer }
+
+export type Snapshot = {
+  bills: (Bill & { cancelled?: { on: string; reason: string } | null })[]
+  allocations: Allocation[]
+  payments?: ServerPayment[]
+  creditNotes?: ServerCreditNote[]
+  corrections?: ServerCorrection[]
+}
 
 export async function loadDashboard(): Promise<Snapshot> {
   if (!client) throw new Error('Supabase is not configured.')
@@ -212,4 +223,35 @@ export async function setBankActive(id: number, active: boolean) {
   if (!client) throw new Error('Supabase is not configured.')
   const { error } = await client.rpc('set_bank_active', { bank_id: id, active })
   if (error) throw friendly(error, bankOwnerOnly, bankFailed)
+}
+
+/** FR-17, owner only. */
+export async function correctBill(reference: string, bill: { billNo: string; billDate: string; amount: number; creditPeriod: number }, reason: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('correct_bill', {
+    bill_reference: reference, bill_no: bill.billNo, bill_date: bill.billDate, amount_minor: bill.amount, credit_period: bill.creditPeriod, reason,
+  })
+  if (error) throw friendly(error, 'Only the owner can correct a bill.', 'Could not save the correction. Check your connection and try again.')
+}
+
+/** FR-17, owner only: once the bill's payments are reversed and its credit notes cancelled. */
+export async function cancelBill(reference: string, reason: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('cancel_bill', { bill_reference: reference, reason })
+  if (error) throw friendly(error, 'Only the owner can cancel a bill.', 'Could not cancel the bill. Check your connection and try again.')
+}
+
+/** FR-33: owner or clerk, up to the bill's balance. Returns the CN- reference. */
+export async function addCreditNote(reference: string, amount: number, reason: string, issuedOn: string): Promise<string> {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { data, error } = await client.rpc('add_credit_note', { bill_reference: reference, amount_minor: amount, reason, issued_on: issuedOn })
+  if (error) throw friendly(error, 'Your account cannot add credit notes.', 'Could not save the credit note. Check your connection and try again.')
+  return data
+}
+
+/** BR-6, owner only. */
+export async function cancelCreditNote(reference: string, reason: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('cancel_credit_note', { credit_note: reference, reason })
+  if (error) throw friendly(error, 'Only the owner can cancel a credit note.', 'Could not cancel the credit note. Check your connection and try again.')
 }

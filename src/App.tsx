@@ -19,7 +19,7 @@ import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
 import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
 import {
-  addBank, addBill, addCompany, addCustomer, applyShopCredit, client, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
+  addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, correctBill, addCustomer, applyShopCredit, client, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   loadDashboard, recordPayment, reversePayment, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
   undoChequeStatus, updateBank, updateCompany, updateCustomer, type Snapshot,
 } from './supabase'
@@ -85,13 +85,12 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
     const { ledger, records } = ledgerFromServer(snapshot, snapshot.catalog, today)
     const companyId = (name: string) => snapshot.catalog.companies.find((company) => company.name === name)?.id ?? 0
     const bankId = (name: string) => snapshot.catalog.banks?.find((bank) => bank.name === name)?.id ?? 0
-    const unavailable = async () => { throw new Error(en.bill.cancelUnavailable) }
     const chequeState = { Deposited: 'deposited', Cleared: 'cleared', Bounced: 'bounced' } as const
     return {
       demo: false, today, distributor: '', user: { name: userName, isOwner: snapshot.catalog.isOwner },
       companies: snapshot.catalog.companies.map((company) => company.name),
       banks: (snapshot.catalog.banks ?? []).map((bank) => bank.name), chequeLength: snapshot.catalog.chequeNumberLength ?? 6, routes: [...new Set(snapshot.catalog.customers.map((customer) => customer.route).filter(Boolean))],
-      ledger, can: { cheques: true, cancelBill: false }, nextRef: nextReference(records),
+      ledger, can: { cheques: true, cancelBill: true }, nextRef: nextReference(records),
       async addBill(input) {
         const reference = await addBill({ customerId: Number(input.customer), companyId: companyId(input.company), billNo: input.no, billDate: input.date, amount: input.amount, creditPeriod: input.days })
         await refresh()
@@ -133,7 +132,17 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
         await refresh()
       },
       async undoCheque(id, reason) { await undoChequeStatus(id, reason); await refresh() },
-      cancelBill: unavailable,
+      async cancelBill(ref, reason) { await cancelBill(ref, reason); await refresh() },
+      async correctBill(ref, fields, reason) {
+        await correctBill(ref, { billNo: fields.no, billDate: fields.date, amount: fields.amount, creditPeriod: fields.days }, reason)
+        await refresh()
+      },
+      async addCreditNote(bill, amount, reason, date) {
+        const reference = await addCreditNote(bill, amount, reason, date)
+        await refresh()
+        return reference
+      },
+      async cancelCreditNote(id, reason) { await cancelCreditNote(id, reason); await refresh() },
       companyAdmin: {
         async list() {
           return (await loadCompanies()).map((company) => ({ id: String(company.id), name: company.name, prefix: company.billPrefix,

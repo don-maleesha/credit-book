@@ -35,6 +35,11 @@ export function CustomerPage() {
   const rows: Row[] = []
   for (const bill of stats.bills) {
     rows.push({ d: bill.date, step: 0, ref: <Link to={`/bills/${encodeURIComponent(bill.ref)}`}>{bill.no}</Link>, desc: t.billLine(bill.company), dr: bill.amount, cr: 0, struck: Boolean(bill.cancelled) })
+    // FR-33: a credit note is a credit line; a cancelled one stays, struck through, with a debit line (BR-6).
+    for (const note of bill.notes) {
+      rows.push({ d: note.date, step: 1, ref: note.id, desc: <>{t.creditNoteLine(note.reason)} · {bill.no}</>, dr: 0, cr: note.amount, struck: Boolean(note.cancelled) })
+      if (note.cancelled) rows.push({ d: note.cancelled.on, step: 2, ref: note.id, desc: <span className="tag bad">{t.noteCancelledLine(note.cancelled.reason)}</span>, dr: note.amount, cr: 0 })
+    }
     if (bill.cancelled) rows.push({ d: bill.cancelled.on, step: 2, ref: bill.no, desc: <span className="tag">{t.cancelledLine(bill.cancelled.reason)}</span>, dr: 0, cr: bill.amount })
   }
   const payments = store.ledger.payments.filter((payment) => payment.customer === id && inCompany(company)(payment))

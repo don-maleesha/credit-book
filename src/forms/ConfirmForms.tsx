@@ -41,11 +41,14 @@ export function CancelBillForm({ bill, shop, onClose }: { bill: Bill; shop: stri
   const store = useStore()
   const toast = useToast()
   const t = en.bill
+  // FR-17: payments must be reversed and credit notes cancelled first.
+  const blocked = bill.paid ? t.reverseFirst : bill.credited ? t.cancelNotesFirst : ''
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(blocked)
 
   async function save() {
+    if (blocked) return setMessage(blocked)
     if (!reason.trim()) return setMessage(t.cancelReasonMissing)
     setBusy(true)
     try {

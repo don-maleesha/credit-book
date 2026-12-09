@@ -6,7 +6,7 @@ import { PaymentForm } from '../forms/PaymentForm'
 import { useStore } from '../store'
 
 // Screen state the prototype keeps in S (bill filter and search, cheque tab) and the open form.
-export type BillFilter = 'All' | 'Pending' | 'Partly paid' | 'Overdue' | 'Paid'
+export type BillFilter = 'All' | 'Pending' | 'Partly paid' | 'Overdue' | 'Paid' | 'Cancelled'
 export type ChequeTab = 'Received' | 'Deposited' | 'Cleared' | 'Bounced' | 'All'
 type OpenForm =
   | { kind: 'bill'; customer?: string }

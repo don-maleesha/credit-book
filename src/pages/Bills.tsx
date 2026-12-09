@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Co, Dash, GoRow, LateTag, Pill } from '../components/ui'
 import { formatDate, formatMoney } from '../format'
 import { en } from '../i18n/en'
@@ -7,18 +8,24 @@ import { useWorkspace, type BillFilter } from '../shell/workspace'
 import { useStore } from '../store'
 
 const t = en.bills
-const filters: BillFilter[] = ['All', 'Pending', 'Partly paid', 'Overdue', 'Paid']
+const filters: BillFilter[] = ['All', 'Pending', 'Partly paid', 'Overdue', 'Paid', 'Cancelled']
 
-/** Prototype vBills() and fillBills(). Search matches both bill numbers and the shop (FR-11/12). */
+/** Prototype vBills() and fillBills(). Search matches both bill numbers and the shop (FR-11/12); route and bill-date filters (FR-15). */
 export function Bills() {
   const store = useStore()
   const { company } = useCompany()
   const workspace = useWorkspace()
   const customers = store.ledger.customers
+  const [route, setRoute] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const q = workspace.billSearch.trim().toLowerCase()
   const base = store.ledger.bills.filter(inCompany(company)).filter((bill) => {
-    if (!q) return true
+    if (from && bill.date < from) return false
+    if (to && bill.date > to) return false
     const shop = customers.find((item) => item.id === bill.customer)
+    if (route && shop?.route !== route) return false
+    if (!q) return true
     return [bill.no, bill.ref, shop?.name ?? '', shop?.town ?? ''].some((value) => value.toLowerCase().includes(q))
   })
   const list = base.filter((bill) => workspace.billFilter === 'All' || bill.status === workspace.billFilter)
@@ -39,6 +46,17 @@ export function Bills() {
             onClick={() => workspace.setBillFilter(filter)}>
             {t.filters[filter]}<b>{filter === 'All' ? base.length : base.filter((bill) => bill.status === filter).length}</b>
           </button>)}</div>
+      </div>
+      <div className="toolbar">
+        {store.routes.length > 0 && <select aria-label={t.route} value={route} onChange={(event) => setRoute(event.target.value)}>
+          <option value="">{t.allRoutes}</option>
+          {store.routes.map((name) => <option key={name}>{name}</option>)}
+        </select>}
+        <label className="tag" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{t.from}
+          <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label className="tag" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{t.to}
+          <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
+        {(route || from || to) && <button type="button" className="btn sm" onClick={() => { setRoute(''); setFrom(''); setTo('') }}>{t.clear}</button>}
       </div>
       <BillTable bills={list} customers={customers} />
     </section>

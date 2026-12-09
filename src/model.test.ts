@@ -52,6 +52,17 @@ describe('payments and cheques', () => {
     expect(shopCredit(reversed.payments, bill.customer, bill.company)).toBe(0)
   })
 
+  it('takes active credit notes off the balance; a cancelled one stops counting (FR-33, BR-1)', () => {
+    const bill = ledger.bills.find((item) => item.balance > 0 && !item.pays.length)!
+    const notes = [
+      { id: 'CN-000001', bill: bill.ref, amount: 1_000, reason: 'Returned stock', date: demoToday },
+      { id: 'CN-000002', bill: bill.ref, amount: 500, reason: 'Discount', date: demoToday, cancelled: { reason: 'Entered twice', on: demoToday } },
+    ]
+    const after = compute(customers, bills, payments, demoToday, notes).bills.find((item) => item.ref === bill.ref)!
+    expect(after).toMatchObject({ credited: 1_000, balance: bill.balance - 1_000, status: bill.status === 'Overdue' ? 'Overdue' : 'Partly paid' })
+    expect(after.notes).toHaveLength(2)
+  })
+
   it('finds the earlier payment with the same cheque, ignoring reversed ones (BR-7)', () => {
     const bounced = ledger.payments.find((payment) => payment.cheque?.status === 'Bounced')!
     expect(earlierCheque(ledger.payments, bounced.cheque!.no, bounced.cheque!.bank)?.id).toBe(bounced.id)
