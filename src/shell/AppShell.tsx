@@ -28,7 +28,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   const items = store.user.isOwner ? [...menu, { to: '/settings', label: en.nav.settings, icon: 'settings' as const }] : menu
   const counts: Record<string, number> = {
     '/bills': store.ledger.bills.filter((bill) => scoped(bill) && bill.status === 'Overdue').length,
-    '/cheques': store.ledger.payments.filter((payment) => scoped(payment) && payment.cheque?.status === 'Received'
+    '/cheques': store.ledger.payments.filter((payment) => scoped(payment) && !payment.reversed && payment.cheque?.status === 'Received'
       && payment.cheque.date && daysBetween(payment.cheque.date, store.today) <= 0).length,
   }
 

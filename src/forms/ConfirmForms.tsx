@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Modal } from '../components/ui'
+import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatMoney } from '../format'
 import { en } from '../i18n/en'
-import type { Bill, Payment } from '../model'
+import type { Bill, ChequeStatus, Payment } from '../model'
 import { useStore } from '../store'
 
 /** UX-9: mark bounced asks first, with a plain summary and a reason (design spec 7.6). */
@@ -60,7 +60,68 @@ export function CancelBillForm({ bill, shop, onClose }: { bill: Bill; shop: stri
 
   return <Modal title={t.cancelTitle(bill.no)} titleId="cancelTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.cancel} busy={busy} danger>
     <p style={{ margin: 0 }}>{t.cancelSummary(shop, bill.company, formatMoney(bill.amount))}</p>
-    <div className="field"><label htmlFor="cancelReason">{t.cancelReason}</label>
-      <input id="cancelReason" autoComplete="off" value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+    <div className="field"><label htmlFor="cancelReason">{t.cancelReason} <Req /></label>
+      <input id="cancelReason" aria-required="true" autoComplete="off" value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+  </Modal>
+}
+
+/** FR-37: the owner undoes the last cheque status change, with a reason. */
+export function UndoChequeForm({ payment, to, onClose }: { payment: Payment; to: ChequeStatus; onClose: () => void }) {
+  const store = useStore()
+  const toast = useToast()
+  const t = en.cheques
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const cheque = payment.cheque!
+
+  async function save() {
+    if (!reason.trim()) return setMessage(t.noUndoReason)
+    setBusy(true)
+    try {
+      await store.undoCheque(payment.id, reason.trim())
+      onClose()
+      toast(t.undone(cheque.no, t.tabs[to]))
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : en.forms.failed)
+      setBusy(false)
+    }
+  }
+
+  return <Modal title={t.undoTitle} titleId="undoTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.undoSubmit} busy={busy}>
+    <p style={{ margin: 0 }}>{t.undoSummary(cheque.no, t.tabs[cheque.status], t.tabs[to])}{cheque.status === 'Bounced' ? t.undoBounce : ''}</p>
+    <div className="field"><label htmlFor="undoReason">{t.undoReason} <Req /></label>
+      <input id="undoReason" aria-required="true" autoComplete="off" placeholder={t.undoReasonPlaceholder} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+  </Modal>
+}
+
+/** FR-35, BR-6: the owner reverses a payment with a reason. It stays visible, struck through. */
+export function ReversePaymentForm({ payment, onClose }: { payment: Payment; onClose: () => void }) {
+  const store = useStore()
+  const toast = useToast()
+  const t = en.reverse
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const shop = store.ledger.customers.find((customer) => customer.id === payment.customer)?.name ?? ''
+  const numbers = payment.alloc.map((item) => store.ledger.bills.find((bill) => bill.ref === item.bill)?.no ?? item.bill)
+
+  async function save() {
+    if (!reason.trim()) return setMessage(t.noReason)
+    setBusy(true)
+    try {
+      await store.reversePayment(payment.id, reason.trim())
+      onClose()
+      toast(t.done(payment.id))
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : en.forms.failed)
+      setBusy(false)
+    }
+  }
+
+  return <Modal title={t.title(payment.id)} titleId="reverseTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.submit} busy={busy} danger>
+    <p style={{ margin: 0 }}>{t.summary(formatMoney(payment.amount), shop, payment.cheque?.status === 'Bounced' ? [] : numbers)}</p>
+    <div className="field"><label htmlFor="reverseReason">{t.reason} <Req /></label>
+      <input id="reverseReason" aria-required="true" autoComplete="off" placeholder={t.reasonPlaceholder} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
   </Modal>
 }

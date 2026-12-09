@@ -181,7 +181,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 **Left menu.** It is sticky, 16px from the top. From top to bottom:
 
 1. **Brand.** A 34px square with radius 9px in `--accent`, holding "CB" in white Manrope 800. Next to it, "Credit Book" in Manrope 1.05rem, with the distributor name and town below in 12px `--muted`.
-2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Ageing report. The owner also sees a sixth, **Settings** (companies now; users, banks and the audit log later). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
+2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Ageing report. The owner also sees a sixth, **Settings** (companies and banks now; users and the audit log later). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
    - Each item has an 18px line icon (stroke 1.8, `--muted`) and a text label.
    - Item padding is 9px × 10px with radius 8px. Below 760px the item is at least 44px tall.
    - Hover: `--surface-2` background.
@@ -408,7 +408,7 @@ Fields, in two columns (one on phones):
 | Component | Spec |
 |---|---|
 | Button | 8px × 14px padding (44px minimum height below 760px), radius 8px, weight 600. **Secondary:** `--surface` background with a `--line` border, which darkens to `--muted` on hover. **Primary:** `--accent` background with `--accent-fg` text, `--accent-strong` on hover. **Danger:** red text on secondary. |
-| Input / select | 8px × 10px padding (44px minimum height below 760px), `--bg` fill, `--line` border, radius 8px. The label sits above in 0.78rem weight 600 `--muted` (13px below 760px). Help text sits below in 0.74rem `--muted` (14px below 760px). The error sits below in `--bad`. |
+| Input / select | 8px × 10px padding (44px minimum height below 760px), `--bg` fill, `--line` border, radius 8px. The label sits above in 0.78rem weight 600 `--muted` (13px below 760px). Help text sits below in 0.74rem `--muted` (14px below 760px). The error sits below in `--bad`. **Required fields** show *(required)* after the label, in weight 400 `--muted` (words, not a red asterisk, per UX-5), and the control has `aria-required="true"`. A form with any required field starts with the line "Fields marked (required) must be filled in." Optional fields carry no marker. This follows the USWDS and Nielsen Norman Group guidance: mark required fields explicitly, explain the marker at the top, and pair it with a programmatic flag. |
 | Segmented control | Used for the company switcher and Cash/Cheque (section 6.1). Option padding 6px × 12px; below 760px each option is at least 44px tall. Use `role="radiogroup"` where it holds a choice. |
 | Filter chip | Radius 99px with a `--line` border and a count in `--muted`. Selected: `--fg` background with `--bg` text. |
 | Panel | `--surface` background, `--line` border, radius 14px, `--shadow`. The header has 14px × 16px padding with the h2 on the left and a link on the right. |

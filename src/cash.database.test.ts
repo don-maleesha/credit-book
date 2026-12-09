@@ -39,7 +39,7 @@ describe('cash payments against PostgreSQL demo records', () => {
   })
 
   beforeEach(async () => {
-    await db.exec('reset role; truncate public.allocations, public.payments;')
+    await db.exec('reset role; truncate public.allocations, public.payments cascade;')
     for (const [index, allocation] of demoAllocations.entries()) {
       const reference = `OPENING-${index + 1}`
       await db.query('insert into public.payments (reference, state) values ($1, $2)', [reference, allocation.state])

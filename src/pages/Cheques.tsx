@@ -19,7 +19,9 @@ export function Cheques() {
   const { chequeTab, setChequeTab } = useWorkspace()
   const cheques = store.ledger.payments.filter((payment) => payment.cheque && inCompany(company)(payment))
   const byDate = (a: Payment, b: Payment) => (a.cheque!.date < b.cheque!.date ? -1 : a.cheque!.date > b.cheque!.date ? 1 : 0)
-  const list = cheques.filter((payment) => chequeTab === 'All' || payment.cheque!.status === chequeTab)
+  // A reversed cheque no longer counts (FR-35); it is listed only under All, struck through.
+  const inTab = (payment: Payment, tab: ChequeTab) => tab === 'All' || (!payment.reversed && payment.cheque!.status === tab)
+  const list = cheques.filter((payment) => inTab(payment, chequeTab))
     .sort((a, b) => (chequeTab === 'Received' ? byDate(a, b) : byDate(b, a)))
   const c = t.columns
 
@@ -29,18 +31,19 @@ export function Cheques() {
       <div className="toolbar">
         <div className="chips">{tabs.map((tab) =>
           <button key={tab} type="button" className={chequeTab === tab ? 'chip on' : 'chip'} aria-pressed={chequeTab === tab} onClick={() => setChequeTab(tab)}>
-            {t.tabs[tab]}<b>{tab === 'All' ? cheques.length : cheques.filter((payment) => payment.cheque!.status === tab).length}</b>
+            {t.tabs[tab]}<b>{cheques.filter((payment) => inTab(payment, tab)).length}</b>
           </button>)}</div>
-        <span className="tag" style={{ marginLeft: 'auto' }}>{t.inView(formatMoney(list.reduce((sum, payment) => sum + payment.amount, 0)))}</span>
+        <span className="tag" style={{ marginLeft: 'auto' }}>{t.inView(formatMoney(list.filter((payment) => !payment.reversed).reduce((sum, payment) => sum + payment.amount, 0)))}</span>
       </div>
       {list.length ? <div className="tbl-wrap"><table>
         <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.customer}</th><th>{c.company}</th><th>{c.bills}</th><th className="r">{c.amount}</th><th>{c.status}</th><th /></tr></thead>
         <tbody>{list.map((payment) => {
           const cheque = payment.cheque!
           const shop = store.ledger.customers.find((item) => item.id === payment.customer)
-          return <tr key={payment.id}>
+          return <tr key={payment.id} className={payment.reversed ? 'struck' : undefined}>
             <td className="wrap"><DateText value={cheque.date} /><span className="sub"><ChequeNote payment={payment} today={store.today} /></span></td>
-            <td className="mono">{cheque.no}<span className="sub" style={{ fontWeight: 400 }}>{cheque.bank}</span></td>
+            <td className="mono">{cheque.no}<span className="sub" style={{ fontWeight: 400 }}>{cheque.branch ? t.branch(cheque.bank, cheque.branch) : cheque.bank}</span>
+              {cheque.redepositOf && <span className="sub" style={{ fontWeight: 400 }}>{t.redepositOf(cheque.redepositOf)}</span>}</td>
             <td className="wrap">{shop?.name}<span className="sub">{shop?.town}</span></td>
             <td><Co name={payment.company} /></td>
             <td>{payment.alloc.map((item, index) => {
@@ -48,7 +51,7 @@ export function Cheques() {
               return <Fragment key={item.bill}>{index > 0 && ', '}<Link to={`/bills/${encodeURIComponent(item.bill)}`}>{bill?.no ?? item.bill}</Link></Fragment>
             })}</td>
             <td className="r mono">{formatMoney(payment.amount)}</td>
-            <td><Pill status={cheque.status} /></td>
+            <td>{payment.reversed ? <span className="tag" title={payment.reversed.reason}>{t.reversed}</span> : <Pill status={cheque.status} />}</td>
             <td className="r"><ChequeActions payment={payment} /></td>
           </tr>
         })}</tbody>

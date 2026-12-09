@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { formatDate } from '../format'
 import { en } from '../i18n/en'
@@ -29,6 +29,11 @@ const pillClass: Record<string, string> = {
 /** Status pill. Cheques stored as Received show "In hand". */
 export function Pill({ status }: { status: string }) {
   return <span className={`pill ${pillClass[status]}`}>{en.status[status] ?? status}</span>
+}
+
+/** Marks a required field after its label, in words rather than an asterisk (design spec section 8, Input / select). */
+export function Req() {
+  return <span className="req">{en.forms.required}</span>
 }
 
 export function Co({ name }: { name: string }) {
@@ -87,6 +92,9 @@ export function Modal({ title, titleId, onClose, onSubmit, message, messageTone,
   children: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
+  // A form with any required field says so at the top (fields can appear later, such as cheque details).
+  const [hasRequired, setHasRequired] = useState(false)
+  useLayoutEffect(() => { setHasRequired(Boolean(box.current?.querySelector('.modal-b .field .req'))) })
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     (focus ? document.getElementById(focus) : box.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([readonly]),select,textarea'))?.focus()
@@ -99,7 +107,7 @@ export function Modal({ title, titleId, onClose, onSubmit, message, messageTone,
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={box}>
       <div className="modal-h"><h2 id={titleId}>{title}</h2><button type="button" aria-label={en.common.close} onClick={onClose}>×</button></div>
       <form noValidate onSubmit={(event) => { event.preventDefault(); if (!busy) onSubmit() }}>
-        <div className="modal-b">{children}</div>
+        <div className="modal-b">{hasRequired && <p className="req-note">{en.forms.requiredNote}</p>}{children}</div>
         <div className="modal-f">
           <span className={messageTone === 'warn' ? 'msg warn' : 'msg'} role="alert">{message}</span>
           <button type="button" className="btn" onClick={onClose}>{en.common.cancel}</button>

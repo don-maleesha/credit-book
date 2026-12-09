@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Modal } from '../components/ui'
+import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
 import type { Customer } from '../model'
@@ -41,8 +41,8 @@ export function BlacklistForm({ customer, onClose }: { customer: Customer; onClo
 
   return <Modal title={t.title} titleId="blTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.submit} busy={busy} danger>
     <p style={{ margin: 0 }}>{t.summary(customer.name)}</p>
-    <div className="field"><label htmlFor="blReason">{t.reason}</label>
-      <input id="blReason" autoComplete="off" placeholder={t.reasonPlaceholder} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+    <div className="field"><label htmlFor="blReason">{t.reason} <Req /></label>
+      <input id="blReason" aria-required="true" autoComplete="off" placeholder={t.reasonPlaceholder} value={reason} onChange={(event) => setReason(event.target.value)} /></div>
     {customer.companies.length > 1 && <div className="field"><span className="label" id="blCosLabel">{t.companies}</span>
       <div className="chips" role="group" aria-labelledby="blCosLabel">{customer.companies.map((item) =>
         <label key={item} className="chip"><input type="checkbox" checked={companies.includes(item)}

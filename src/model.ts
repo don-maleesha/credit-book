@@ -27,6 +27,10 @@ export type Cheque = {
   cleared?: string
   bounced?: string
   reason?: string
+  /** Optional (BR-7). */
+  branch?: string
+  /** Receipt of the returned cheque this one presents again (BR-7). */
+  redepositOf?: string
 }
 
 export type Payment = {
@@ -39,6 +43,8 @@ export type Payment = {
   amount: number
   alloc: { bill: string; amount: number }[]
   cheque?: Cheque
+  /** FR-35: reversed by the owner. The payment stays visible, struck through, and no longer counts. */
+  reversed?: { reason: string; on: string }
 }
 
 export type BillRecord = {
@@ -91,6 +97,7 @@ export function compute(customers: Customer[], records: BillRecord[], payments: 
       const bill = byRef.get(allocation.bill)
       if (!bill) continue
       bill.pays.push({ p: payment, amount: allocation.amount })
+      if (payment.reversed) continue
       const state = payment.cheque ? payment.cheque.status : 'Cash'
       if (state === 'Bounced') { bill.bounced = true; continue }
       bill.paid += allocation.amount
@@ -152,10 +159,31 @@ export function allocate(openBills: Bill[], ticked: Set<string>, amount: number)
 
 export const chequeLengthDigits = 6
 
-/** BR-7: strips spaces, keeps leading zeros. Returns null unless exactly 6 digits. */
-export function normalizeChequeNumber(value: string) {
+/** BR-7: digits only, exactly the set length (6 by default); spaces stripped, leading zeros kept. */
+export function normalizeChequeNumber(value: string, length = chequeLengthDigits) {
   const digits = value.replace(/\s+/g, '')
-  return new RegExp(`^\\d{${chequeLengthDigits}}$`).test(digits) ? digits : null
+  return new RegExp(`^\\d{${length}}$`).test(digits) ? digits : null
+}
+
+/** BR-1: a payment counts unless it was reversed or its cheque bounced. */
+export function isActive(payment: Payment) {
+  return !payment.reversed && payment.cheque?.status !== 'Bounced'
+}
+
+/** FR-34: the part of a payment not applied to any bill. */
+export function unapplied(payment: Payment) {
+  return payment.amount - payment.alloc.reduce((total, item) => total + item.amount, 0)
+}
+
+/** FR-34: a shop's credit with one company, from its active payments. */
+export function shopCredit(payments: Payment[], customer: string, company: string) {
+  return payments.filter((payment) => payment.customer === customer && payment.company === company && isActive(payment))
+    .reduce((total, payment) => total + unapplied(payment), 0)
+}
+
+/** BR-7: the latest earlier payment with the same bank and cheque number, if any. */
+export function earlierCheque(payments: Payment[], no: string, bank: string) {
+  return payments.filter((payment) => payment.cheque?.no === no && payment.cheque.bank === bank && !payment.reversed).at(-1)
 }
 
 /** BR-7 warnings the clerk can accept: duplicate, stale (over 6 months old), post-dated over 90 days. */

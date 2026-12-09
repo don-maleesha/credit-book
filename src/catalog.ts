@@ -15,7 +15,8 @@ export type CustomerInput = {
 /** FR-32: a reminder only. An empty companyIds list means all of the shop's companies. */
 export type Blacklist = { reason: string; on: string; companyIds: number[] }
 export type Customer = CustomerInput & { id: number; blacklist?: Blacklist | null }
-export type Catalog = { companies: Supplier[]; customers: Customer[]; isOwner: boolean }
+/** banks and chequeNumberLength arrive with migration 202612090001. */
+export type Catalog = { companies: Supplier[]; customers: Customer[]; isOwner: boolean; banks?: Supplier[]; chequeNumberLength?: number }
 
 export type BillInput = {
   customerId: number

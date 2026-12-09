@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Modal } from '../components/ui'
+import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
-import { useStore, type CompanyRow } from '../store'
+import { useStore, type BankRow, type CompanyRow } from '../store'
 import { NotFound } from './NotFound'
 
 const t = en.settings
 type Open = { kind: 'add' } | { kind: 'edit'; company: CompanyRow } | { kind: 'deactivate'; company: CompanyRow } | null
 
-/** Settings, owner only. Companies for now (FR-31); users, banks and the audit log join later. */
+/** Settings, owner only: companies (FR-31) and banks (FR-19). Users and the audit log join later. */
 export function Settings() {
   const store = useStore()
   const toast = useToast()
@@ -90,6 +90,7 @@ export function Settings() {
         </table></div>}
     </section>
     <p className="tag" style={{ marginTop: 12 }}>{t.orderHelp}</p>
+    <Banks />
     {open && open.kind !== 'deactivate' && <CompanyForm company={open.kind === 'edit' ? open.company : undefined} onClose={() => setOpen(null)} />}
     {open?.kind === 'deactivate' && <DeactivateForm company={open.company} onClose={() => setOpen(null)} />}
   </>
@@ -122,10 +123,10 @@ function CompanyForm({ company, onClose }: { company?: CompanyRow; onClose: () =
 
   return <Modal title={company ? t.editTitle : t.addTitle} titleId="coTitle" onClose={onClose} onSubmit={save} message={message}
     submitLabel={company ? t.saveChanges : t.addSubmit} busy={busy}>
-    <div className="field"><label htmlFor="coName">{t.name}</label>
-      <input id="coName" autoComplete="off" placeholder={t.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
-    <div className="field"><label htmlFor="coPrefix">{t.prefix}</label>
-      <input id="coPrefix" autoComplete="off" maxLength={4} placeholder={t.prefixPlaceholder} value={prefix}
+    <div className="field"><label htmlFor="coName">{t.name} <Req /></label>
+      <input id="coName" aria-required="true" autoComplete="off" placeholder={t.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
+    <div className="field"><label htmlFor="coPrefix">{t.prefix} <Req /></label>
+      <input id="coPrefix" aria-required="true" autoComplete="off" maxLength={4} placeholder={t.prefixPlaceholder} value={prefix}
         style={{ textTransform: 'uppercase' }} onChange={(event) => setPrefix(event.target.value)} />
       <span className="tag">{t.prefixHelp}</span></div>
     {company && company.name !== name.trim() && name.trim() && <p className="tag" style={{ margin: 0 }}>{t.renameNote}</p>}
@@ -155,5 +156,93 @@ function DeactivateForm({ company, onClose }: { company: CompanyRow; onClose: ()
   return <Modal title={t.deactivateTitle} titleId="coOffTitle" onClose={onClose} onSubmit={save} message={message}
     submitLabel={t.deactivate} busy={busy} danger>
     <p style={{ margin: 0 }}>{t.deactivateSummary(company.name, company.shops)}</p>
+  </Modal>
+}
+
+const b = en.banks
+
+/** FR-19: the bank list for the cheque form. Banks are never deleted, only hidden. */
+function Banks() {
+  const store = useStore()
+  const toast = useToast()
+  const [rows, setRows] = useState<BankRow[] | null>(null)
+  const [failed, setFailed] = useState('')
+  const [open, setOpen] = useState<{ bank?: BankRow } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const admin = store.bankAdmin
+
+  const latest = useRef(0)
+  const load = useCallback(() => {
+    const request = ++latest.current
+    admin.list().then(
+      (list) => { if (request === latest.current) { setRows(list); setFailed('') } },
+      (error: Error) => { if (request === latest.current) setFailed(error.message) },
+    )
+  }, [admin])
+  useEffect(load, [load, store.banks])
+
+  async function setActive(bank: BankRow, active: boolean) {
+    setBusy(true)
+    try {
+      await admin.setActive(bank.id, active)
+      toast(active ? b.reactivated(bank.name) : b.deactivated(bank.name))
+    } catch (error) {
+      toast(error instanceof Error ? error.message : en.forms.failed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <section className="panel" aria-labelledby="bankHead" style={{ marginTop: 24 }}>
+      <div className="panel-h"><h2 id="bankHead">{b.title}</h2>
+        <button type="button" className="btn sm" onClick={() => setOpen({})}>{b.add}</button></div>
+      {failed ? <div className="empty" role="alert">{failed}</div>
+        : !rows ? <div className="empty" role="status">{en.app.loading}</div>
+        : rows.length === 0 ? <div className="empty">{b.none}</div>
+        : <div className="tbl-wrap"><table>
+          <thead><tr><th>{b.columns.bank}</th><th className="r">{b.columns.cheques}</th><th>{b.columns.status}</th><th /></tr></thead>
+          <tbody>{rows.map((row) => <tr key={row.id}>
+            <td><b style={{ fontWeight: 600 }}>{row.name}</b></td>
+            <td className="r mono">{row.cheques}</td>
+            <td>{row.active ? <span className="pill p-paid">{t.active}</span> : <span className="pill p-pending">{t.inactive}</span>}</td>
+            <td className="r"><span className="btn-row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+              <button type="button" className="btn sm" onClick={() => setOpen({ bank: row })}>{t.edit}</button>
+              <button type="button" className="btn sm" disabled={busy} onClick={() => setActive(row, !row.active)}>{row.active ? t.deactivate : t.reactivate}</button>
+            </span></td>
+          </tr>)}</tbody>
+        </table></div>}
+    </section>
+    <p className="tag" style={{ marginTop: 12 }}>{b.help}</p>
+    {open && <BankForm bank={open.bank} onClose={() => setOpen(null)} />}
+  </>
+}
+
+function BankForm({ bank, onClose }: { bank?: BankRow; onClose: () => void }) {
+  const store = useStore()
+  const toast = useToast()
+  const [name, setName] = useState(bank?.name ?? '')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function save() {
+    const clean = name.trim()
+    if (!clean) return setMessage(b.noName)
+    setBusy(true)
+    try {
+      if (bank) await store.bankAdmin.update(bank.id, clean)
+      else await store.bankAdmin.add(clean)
+      onClose()
+      toast(bank ? b.updated(clean) : b.added(clean))
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : en.forms.failed)
+      setBusy(false)
+    }
+  }
+
+  return <Modal title={bank ? b.editTitle : b.addTitle} titleId="bankTitle" onClose={onClose} onSubmit={save} message={message}
+    submitLabel={bank ? t.saveChanges : b.addSubmit} busy={busy}>
+    <div className="field"><label htmlFor="bankName">{b.name} <Req /></label>
+      <input id="bankName" aria-required="true" autoComplete="off" placeholder={b.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
   </Modal>
 }
