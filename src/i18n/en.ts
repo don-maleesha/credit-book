@@ -225,7 +225,8 @@ export const en = {
     total: 'Total',
   },
   forms: {
-    required: 'required',
+    required: '(required)',
+    requiredNote: 'Fields marked (required) must be filled in.',
     customer: 'Customer',
     company: 'Company',
     chooseShop: 'Choose a shop',

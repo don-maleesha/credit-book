@@ -162,6 +162,7 @@ td.zero{color:var(--muted)}
 .frow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .req{font-weight:400;color:var(--muted);margin-left:4px;font-size:.92em}
+.req-note{margin:0;color:var(--muted);font-size:.8rem}
 .field label,.field .label{font-size:.78rem;font-weight:600;color:var(--muted)}
 .field input,.field select,.field textarea{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
 .field .with-tag{display:flex;gap:8px;align-items:center}
@@ -261,7 +262,7 @@ td.zero{color:var(--muted)}
   .brand small,.nav .count,.proto,.proto button,.topbar .lbl,.kpi .k,th,.pill,.co,.blacklisted,.meta dt,.sum .k,
   .bucket .k,.field label,.field .label,.alloc-h,.eyebrow,.tabbar a,.btn.sm,.crumb,.panel-h a,.chip{font-size:13px}
   .kpi .s,.legend,td .sub,.tag,.timeline small,.usage span,.modal-f .msg,.alloc label .b,.split-legend span,
-  .side-stat span,.todo .t span,.cocard .od,.follow .who span,.follow .amt span{font-size:14px}
+  .side-stat span,.todo .t span,.cocard .od,.follow .who span,.follow .amt span,.req-note{font-size:14px}
   .usage span{width:42px}
   .kpi .v,.sum .v,.side-stat b,.cocard .amt{font-size:22px}
   .bucket .v{font-size:15px;white-space:normal;overflow-wrap:anywhere}
