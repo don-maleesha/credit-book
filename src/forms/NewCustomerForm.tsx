@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Modal, parseRupees, rupeesInput } from '../components/ui'
+import { Modal, parseRupees, Req, rupeesInput } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
 import type { Customer } from '../model'
@@ -71,10 +71,10 @@ export function NewCustomerForm({ customer, onClose }: { customer?: Customer; on
   return <Modal title={customer ? t.editTitle : t.title} titleId="ncTitle" onClose={onClose} onSubmit={save} message={message}
     submitLabel={customer ? t.editSubmit : t.submit} busy={busy}>
     <div className="frow">
-      <div className="field"><label htmlFor="ncName">{t.name}</label>
-        <input id="ncName" autoComplete="off" placeholder={t.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
-      <div className="field"><label htmlFor="ncTown">{t.town}</label>
-        <input id="ncTown" autoComplete="off" placeholder={t.townPlaceholder} value={town} onChange={(event) => setTown(event.target.value)} /></div>
+      <div className="field"><label htmlFor="ncName">{t.name} <Req /></label>
+        <input id="ncName" aria-required="true" autoComplete="off" placeholder={t.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
+      <div className="field"><label htmlFor="ncTown">{t.town} <Req /></label>
+        <input id="ncTown" aria-required="true" autoComplete="off" placeholder={t.townPlaceholder} value={town} onChange={(event) => setTown(event.target.value)} /></div>
     </div>
     <div className="frow">
       <div className="field"><label htmlFor="ncOwner">{t.owner}</label>
@@ -86,7 +86,7 @@ export function NewCustomerForm({ customer, onClose }: { customer?: Customer; on
       {/* Free text with the routes already in use as suggestions, so the first shop on a new route can be added. */}
       <input id="ncRoute" autoComplete="off" list="ncRoutes" placeholder={t.routePlaceholder} value={route} onChange={(event) => setRoute(event.target.value)} />
       <datalist id="ncRoutes">{store.routes.map((item) => <option key={item} value={item} />)}</datalist></div>
-    <div className="field"><span className="label" id="ncCosLabel">{t.companies}</span>
+    <div className="field"><span className="label" id="ncCosLabel">{t.companies} <Req /></span>
       {options.length === 0 ? <span className="tag warn">{t.noCompaniesYet}</span>
         : <div className="chips" role="group" aria-labelledby="ncCosLabel">{options.map((item) => {
           const keep = locked.has(item) && companies.includes(item)
@@ -98,8 +98,8 @@ export function NewCustomerForm({ customer, onClose }: { customer?: Customer; on
     {canSetTerms && <div className="frow">
       <div className="field"><label htmlFor="ncLimit">{t.limit}</label>
         <input id="ncLimit" type="number" min="0" step="1000" inputMode="decimal" value={limit} onChange={(event) => setLimit(event.target.value)} /></div>
-      <div className="field"><label htmlFor="ncDays">{t.days}</label>
-        <input id="ncDays" type="number" min="0" step="1" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></div>
+      <div className="field"><label htmlFor="ncDays">{t.days} <Req /></label>
+        <input id="ncDays" aria-required="true" type="number" min="0" step="1" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></div>
     </div>}
   </Modal>
 }

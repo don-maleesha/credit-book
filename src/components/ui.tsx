@@ -31,6 +31,11 @@ export function Pill({ status }: { status: string }) {
   return <span className={`pill ${pillClass[status]}`}>{en.status[status] ?? status}</span>
 }
 
+/** Marks a required field after its label, in words rather than an asterisk (design spec section 8, Input / select). */
+export function Req() {
+  return <span className="req">{en.forms.required}</span>
+}
+
 export function Co({ name }: { name: string }) {
   return <span className="co">{name}</span>
 }

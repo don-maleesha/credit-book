@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Modal } from '../components/ui'
+import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatMoney } from '../format'
 import { en } from '../i18n/en'
@@ -60,7 +60,7 @@ export function CancelBillForm({ bill, shop, onClose }: { bill: Bill; shop: stri
 
   return <Modal title={t.cancelTitle(bill.no)} titleId="cancelTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.cancel} busy={busy} danger>
     <p style={{ margin: 0 }}>{t.cancelSummary(shop, bill.company, formatMoney(bill.amount))}</p>
-    <div className="field"><label htmlFor="cancelReason">{t.cancelReason}</label>
-      <input id="cancelReason" autoComplete="off" value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+    <div className="field"><label htmlFor="cancelReason">{t.cancelReason} <Req /></label>
+      <input id="cancelReason" aria-required="true" autoComplete="off" value={reason} onChange={(event) => setReason(event.target.value)} /></div>
   </Modal>
 }

@@ -225,6 +225,7 @@ export const en = {
     total: 'Total',
   },
   forms: {
+    required: 'required',
     customer: 'Customer',
     company: 'Company',
     chooseShop: 'Choose a shop',

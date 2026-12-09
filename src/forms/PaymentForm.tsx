@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Blacklisted, Modal, parseRupees, rupeesInput } from '../components/ui'
+import { Blacklisted, Modal, parseRupees, Req, rupeesInput } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatMoney, formatShortDate } from '../format'
 import { en } from '../i18n/en'
@@ -94,14 +94,14 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
   const customerOptions = customers.filter((item) => item.id === customerId || dealsWith(item, scope))
   return <Modal title={t.title} titleId="payTitle" onClose={onClose} onSubmit={save} message={message.text} messageTone={message.tone} submitLabel={t.submit} busy={busy} focus="pAmt">
     <div className="frow">
-      <div className="field"><label htmlFor="pCust">{en.forms.customer}</label>
-        <select id="pCust" value={customerId} onChange={(event) => changeParty(event.target.value, company)}>
+      <div className="field"><label htmlFor="pCust">{en.forms.customer} <Req /></label>
+        <select id="pCust" aria-required="true" value={customerId} onChange={(event) => changeParty(event.target.value, company)}>
           {customerOptions.map((item) => <option key={item.id} value={item.id}>{item.name}, {item.town}</option>)}
         </select>
         {customer?.blacklist && <span><Blacklisted customer={customer} reason /></span>}
       </div>
-      <div className="field"><label htmlFor="pCo">{en.forms.company}</label>
-        <select id="pCo" value={company} onChange={(event) => changeParty(customerId, event.target.value)}>
+      <div className="field"><label htmlFor="pCo">{en.forms.company} <Req /></label>
+        <select id="pCo" aria-required="true" value={company} onChange={(event) => changeParty(customerId, event.target.value)}>
           {(customer?.companies ?? []).map((name) => <option key={name}>{name}</option>)}
         </select></div>
     </div>
@@ -112,18 +112,18 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
             onClick={() => setMethod(option)}>{option === 'Cash' ? t.cash : t.cheque}</button>)}
       </div></div>
     <div className="frow">
-      <div className="field"><label htmlFor="pAmt">{t.amount}</label>
-        <input id="pAmt" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
-      <div className="field"><label htmlFor="pDate">{t.receivedOn}</label>
-        <input id="pDate" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+      <div className="field"><label htmlFor="pAmt">{t.amount} <Req /></label>
+        <input id="pAmt" aria-required="true" type="number" min="0" step="0.01" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
+      <div className="field"><label htmlFor="pDate">{t.receivedOn} <Req /></label>
+        <input id="pDate" aria-required="true" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
     </div>
     {method === 'Cheque' && <div className="frow">
-      <div className="field"><label htmlFor="pChq">{t.chequeNo}</label>
-        <input id="pChq" inputMode="numeric" maxLength={7} placeholder={t.chequePlaceholder} value={chequeNo} onChange={(event) => setChequeNo(event.target.value)} /></div>
-      <div className="field"><label htmlFor="pBank">{t.bank}</label>
-        <select id="pBank" value={bank} onChange={(event) => setBank(event.target.value)}>{store.banks.map((name) => <option key={name}>{name}</option>)}</select></div>
-      <div className="field"><label htmlFor="pChqDate">{t.chequeDate}</label>
-        <input id="pChqDate" type="date" value={chequeDate} onChange={(event) => setChequeDate(event.target.value)} /></div>
+      <div className="field"><label htmlFor="pChq">{t.chequeNo} <Req /></label>
+        <input id="pChq" aria-required="true" inputMode="numeric" maxLength={7} placeholder={t.chequePlaceholder} value={chequeNo} onChange={(event) => setChequeNo(event.target.value)} /></div>
+      <div className="field"><label htmlFor="pBank">{t.bank} <Req /></label>
+        <select id="pBank" aria-required="true" value={bank} onChange={(event) => setBank(event.target.value)}>{store.banks.map((name) => <option key={name}>{name}</option>)}</select></div>
+      <div className="field"><label htmlFor="pChqDate">{t.chequeDate} <Req /></label>
+        <input id="pChqDate" aria-required="true" type="date" value={chequeDate} onChange={(event) => setChequeDate(event.target.value)} /></div>
       <div className="field" style={{ justifyContent: 'flex-end' }}><span className="tag">{t.chequeHelp}</span></div>
     </div>}
     <div className="alloc"><div className="alloc-h"><span>{t.apply}</span>

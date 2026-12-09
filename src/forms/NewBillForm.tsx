@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Blacklisted, Modal, parseRupees } from '../components/ui'
+import { Blacklisted, Modal, parseRupees, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../format'
 import { en } from '../i18n/en'
@@ -76,31 +76,31 @@ export function NewBillForm({ customer: initialCustomer, onClose }: { customer?:
 
   return <Modal title={t.title} titleId="nbTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.submit} busy={busy} focus="nbAmt">
     <div className="frow">
-      <div className="field"><label htmlFor="nbCust">{en.forms.customer}</label>
-        <select id="nbCust" value={customerId} onChange={(event) => chooseCustomer(event.target.value)}>
+      <div className="field"><label htmlFor="nbCust">{en.forms.customer} <Req /></label>
+        <select id="nbCust" aria-required="true" value={customerId} onChange={(event) => chooseCustomer(event.target.value)}>
           <option value="">{en.forms.chooseShop}</option>
           {customerOptions.map((item) => <option key={item.id} value={item.id}>{item.name}, {item.town}</option>)}
         </select>
         {customer?.blacklist && <span><Blacklisted customer={customer} reason /></span>}
       </div>
-      <div className="field"><label htmlFor="nbCo">{en.forms.company}</label>
-        <select id="nbCo" value={company} onChange={(event) => chooseCompany(event.target.value)}>
+      <div className="field"><label htmlFor="nbCo">{en.forms.company} <Req /></label>
+        <select id="nbCo" aria-required="true" value={company} onChange={(event) => chooseCompany(event.target.value)}>
           {!customer && <option value="">{en.forms.anyCompany}</option>}
           {companyOptions.map((name) => <option key={name}>{name}</option>)}
         </select></div>
     </div>
     <div className="frow">
-      <div className="field"><label htmlFor="nbNo">{t.printedNo}</label>
-        <input id="nbNo" value={no} autoComplete="off" onChange={(event) => setNo(event.target.value)} />
+      <div className="field"><label htmlFor="nbNo">{t.printedNo} <Req /></label>
+        <input id="nbNo" aria-required="true" value={no} autoComplete="off" onChange={(event) => setNo(event.target.value)} />
         <span className="tag">{t.printedHelp} {t.systemRef(store.nextRef)}</span></div>
-      <div className="field"><label htmlFor="nbAmt">{t.amount}</label>
-        <input id="nbAmt" type="number" min="0" step="0.01" inputMode="decimal" placeholder={t.amountPlaceholder} value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
+      <div className="field"><label htmlFor="nbAmt">{t.amount} <Req /></label>
+        <input id="nbAmt" aria-required="true" type="number" min="0" step="0.01" inputMode="decimal" placeholder={t.amountPlaceholder} value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
     </div>
     <div className="frow">
-      <div className="field"><label htmlFor="nbDate">{t.date}</label>
-        <input id="nbDate" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
-      <div className="field"><label htmlFor="nbDays">{t.days}</label>
-        <input id="nbDays" type="number" min="0" step="1" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></div>
+      <div className="field"><label htmlFor="nbDate">{t.date} <Req /></label>
+        <input id="nbDate" aria-required="true" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></div>
+      <div className="field"><label htmlFor="nbDays">{t.days} <Req /></label>
+        <input id="nbDays" aria-required="true" type="number" min="0" step="1" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></div>
     </div>
     <div className="alloc"><div className="alloc-h"><span>{t.due}</span><span>{formatDate(due)}</span></div>
       <div className="none">{customer && <CreditNote customerId={customer.id} amount={cents} />}</div></div>

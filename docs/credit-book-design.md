@@ -408,7 +408,7 @@ Fields, in two columns (one on phones):
 | Component | Spec |
 |---|---|
 | Button | 8px × 14px padding (44px minimum height below 760px), radius 8px, weight 600. **Secondary:** `--surface` background with a `--line` border, which darkens to `--muted` on hover. **Primary:** `--accent` background with `--accent-fg` text, `--accent-strong` on hover. **Danger:** red text on secondary. |
-| Input / select | 8px × 10px padding (44px minimum height below 760px), `--bg` fill, `--line` border, radius 8px. The label sits above in 0.78rem weight 600 `--muted` (13px below 760px). Help text sits below in 0.74rem `--muted` (14px below 760px). The error sits below in `--bad`. |
+| Input / select | 8px × 10px padding (44px minimum height below 760px), `--bg` fill, `--line` border, radius 8px. The label sits above in 0.78rem weight 600 `--muted` (13px below 760px). Help text sits below in 0.74rem `--muted` (14px below 760px). The error sits below in `--bad`. **Required fields** show the word *required* after the label, in weight 400 `--muted` (not an asterisk, which is easy to miss), and the control has `aria-required="true"`. Optional fields carry no marker. |
 | Segmented control | Used for the company switcher and Cash/Cheque (section 6.1). Option padding 6px × 12px; below 760px each option is at least 44px tall. Use `role="radiogroup"` where it holds a choice. |
 | Filter chip | Radius 99px with a `--line` border and a count in `--muted`. Selected: `--fg` background with `--bg` text. |
 | Panel | `--surface` background, `--line` border, radius 14px, `--shadow`. The header has 14px × 16px padding with the h2 on the left and a link on the right. |

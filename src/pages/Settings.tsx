@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Modal } from '../components/ui'
+import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
 import { useStore, type CompanyRow } from '../store'
@@ -122,10 +122,10 @@ function CompanyForm({ company, onClose }: { company?: CompanyRow; onClose: () =
 
   return <Modal title={company ? t.editTitle : t.addTitle} titleId="coTitle" onClose={onClose} onSubmit={save} message={message}
     submitLabel={company ? t.saveChanges : t.addSubmit} busy={busy}>
-    <div className="field"><label htmlFor="coName">{t.name}</label>
-      <input id="coName" autoComplete="off" placeholder={t.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
-    <div className="field"><label htmlFor="coPrefix">{t.prefix}</label>
-      <input id="coPrefix" autoComplete="off" maxLength={4} placeholder={t.prefixPlaceholder} value={prefix}
+    <div className="field"><label htmlFor="coName">{t.name} <Req /></label>
+      <input id="coName" aria-required="true" autoComplete="off" placeholder={t.namePlaceholder} value={name} onChange={(event) => setName(event.target.value)} /></div>
+    <div className="field"><label htmlFor="coPrefix">{t.prefix} <Req /></label>
+      <input id="coPrefix" aria-required="true" autoComplete="off" maxLength={4} placeholder={t.prefixPlaceholder} value={prefix}
         style={{ textTransform: 'uppercase' }} onChange={(event) => setPrefix(event.target.value)} />
       <span className="tag">{t.prefixHelp}</span></div>
     {company && company.name !== name.trim() && name.trim() && <p className="tag" style={{ margin: 0 }}>{t.renameNote}</p>}
