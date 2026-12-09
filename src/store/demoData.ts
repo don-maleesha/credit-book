@@ -1,7 +1,7 @@
 // Sample data for the demo mode: a faithful port of seedData() in docs/credit-book-prototype.html,
 // so the demo shows the same shops, bills, payments and cheques as the agreed prototype.
 // Amounts are converted to cents. Each bill also gets a system reference (FR-11).
-import { addDays, daysBetween, type BillRecord, type Customer, type Payment } from './model'
+import { addDays, daysBetween, type BillRecord, type Customer, type Payment } from '../domain/model'
 
 export const demoToday = '2026-11-28'
 export const demoCompanies = ['Raigam', 'Wijaya Products', 'Prima', 'Samahan']

@@ -1,4 +1,4 @@
-import type { BillInput } from '../catalog'
+import type { BillInput } from '../domain/catalog'
 import { client, friendly } from './client'
 
 export async function addBill(bill: BillInput): Promise<string> {

@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from 'react'
 import { en } from '../i18n/en'
-import type { Customer } from '../model'
+import type { Customer } from '../domain/model'
 
 /** Most shops shown at once; typing narrows the list. */
 const shown = 50

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoAllocations, demoBills, demoDate } from './demo'
+import { demoAllocations, demoBills, demoDate } from '../store/demo'
 import { sriLankaDate, summarize } from './ledger'
 
 describe('Credit Book demo ledger', () => {

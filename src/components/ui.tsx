@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { formatDate } from '../format'
+import { formatDate } from '../domain/format'
 import { en } from '../i18n/en'
-import type { Bill, Customer } from '../model'
+import type { Bill, Customer } from '../domain/model'
 
 export type Status = 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled' | 'In hand' | 'Deposited' | 'Cleared' | 'Bounced'
 type Tone = 'ok' | 'info' | 'neutral' | 'warn' | 'bad'

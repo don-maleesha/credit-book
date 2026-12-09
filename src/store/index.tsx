@@ -1,11 +1,11 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { demoBanks, demoCompanies } from './demoData'
-import { formatMoney } from './format'
-import { en } from './i18n/en'
-import { sriLankaDate } from './ledger'
-import { addDays, compute, daysBetween, isActive, unapplied, type BillFields, type BillRecord, type Cheque, type ChequeStatus, type CreditNote, type Customer, type Ledger, type Payment } from './model'
-import type { Catalog } from './catalog'
-import type { Snapshot } from './api'
+import { formatMoney } from '../domain/format'
+import { en } from '../i18n/en'
+import { sriLankaDate } from '../domain/ledger'
+import { addDays, compute, daysBetween, isActive, unapplied, type BillFields, type BillRecord, type Cheque, type ChequeStatus, type CreditNote, type Customer, type Ledger, type Payment } from '../domain/model'
+import type { Catalog } from '../domain/catalog'
+import type { Snapshot } from '../api'
 
 export type NewBill = { customer: string; company: string; no: string; amount: number; date: string; days: number }
 export type NewCustomer = Omit<Customer, 'id' | 'blacklist'>

@@ -1,7 +1,7 @@
 import { GoRow } from '../components/ui'
-import { formatDate, formatMoney } from '../format'
+import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
-import { ageBuckets, inCompany } from '../model'
+import { ageBuckets, inCompany } from '../domain/model'
 import { useCompany } from '../shell/company'
 import { useStore } from '../store'
 

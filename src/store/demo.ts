@@ -1,4 +1,4 @@
-import type { Allocation, Bill } from './ledger'
+import type { Allocation, Bill } from '../domain/ledger'
 
 export const demoDate = '2026-11-28'
 

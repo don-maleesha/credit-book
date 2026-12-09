@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Blacklisted, Modal, parseRupees, Req, rupeesInput } from '../components/ui'
 import { useToast } from '../components/Toast'
-import { formatMoney, formatShortDate } from '../format'
+import { formatMoney, formatShortDate } from '../domain/format'
 import { en } from '../i18n/en'
-import { allocate, chequeWarnings, dealsWith, earlierCheque, normalizeChequeNumber, shopCredit } from '../model'
+import { allocate, chequeWarnings, dealsWith, earlierCheque, normalizeChequeNumber, shopCredit } from '../domain/model'
 import { useCompany } from '../shell/company'
 import { useStore, type NewPayment } from '../store'
 

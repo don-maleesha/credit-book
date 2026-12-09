@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Modal, parseRupees, Req, rupeesInput } from '../components/ui'
 import { useToast } from '../components/Toast'
-import { formatDate, formatMoney } from '../format'
+import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
-import { addDays, daysBetween, type Bill, type BillFields, type CreditNote } from '../model'
+import { addDays, daysBetween, type Bill, type BillFields, type CreditNote } from '../domain/model'
 import { useStore } from '../store'
 
 /** Describes what a correction changed, for the bill history (FR-16). */

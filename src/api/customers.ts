@@ -1,4 +1,4 @@
-import type { CustomerInput } from '../catalog'
+import type { CustomerInput } from '../domain/catalog'
 import { client } from './client'
 
 export async function addCustomer(customer: CustomerInput): Promise<number> {

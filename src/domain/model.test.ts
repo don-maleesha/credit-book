@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoCustomers, demoLedger, demoToday } from './demoData'
+import { demoCustomers, demoLedger, demoToday } from '../store/demoData'
 import { ageBuckets, allocate, chequeWarnings, compute, earlierCheque, normalizeChequeNumber, shopCredit, sumBalance, type Payment } from './model'
 
 const customers = demoCustomers()

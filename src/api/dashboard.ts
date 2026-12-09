@@ -1,5 +1,5 @@
-import type { Catalog } from '../catalog'
-import type { Allocation, Bill } from '../ledger'
+import type { Catalog } from '../domain/catalog'
+import type { Allocation, Bill } from '../domain/ledger'
 import { client } from './client'
 
 /** One payment as the dashboard sends it (migration 202612090001). */

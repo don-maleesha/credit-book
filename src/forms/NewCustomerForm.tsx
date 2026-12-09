@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { Modal, parseRupees, Req, rupeesInput } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
-import type { Customer } from '../model'
+import type { Customer } from '../domain/model'
 import { useCompany } from '../shell/company'
 import { useStore } from '../store'
 

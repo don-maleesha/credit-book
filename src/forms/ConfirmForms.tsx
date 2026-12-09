@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
-import { formatMoney } from '../format'
+import { formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
-import type { Bill, ChequeStatus, Payment } from '../model'
+import type { Bill, ChequeStatus, Payment } from '../domain/model'
 import { useStore } from '../store'
 
 /** UX-9: mark bounced asks first, with a plain summary and a reason (design spec 7.6). */
