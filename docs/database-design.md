@@ -1,6 +1,6 @@
 # Credit Book database design
 
-The database as of migration `202612090001_payments_cheques.sql` (payments, cheques, banks and the audit log). The migrations in `supabase/migrations` are the source of truth; update this page when a migration changes a table.
+The database as of migration `202612100001_bills.sql` (bill corrections, cancellation and credit notes). The migrations in `supabase/migrations` are the source of truth; update this page when a migration changes a table.
 
 ## Entity relationship diagram
 
@@ -15,6 +15,7 @@ erDiagram
     CUSTOMERS ||--|{ CUSTOMER_COMPANIES : "deals with"
     CUSTOMER_COMPANIES ||--o{ BILLS : "billed under"
     BILLS ||--o{ ALLOCATIONS : "paid by"
+    BILLS ||--o{ CREDIT_NOTES : "reduced by"
     PAYMENTS ||--o{ ALLOCATIONS : "split across"
     CUSTOMERS ||--o{ PAYMENTS : "paid by"
     COMPANIES ||--o{ PAYMENTS : "paid to"
@@ -83,6 +84,25 @@ erDiagram
         date due_date "bill_date plus credit period"
         int amount "cents, more than 0"
         int credit_period_days
+        timestamptz cancelled_at "null unless cancelled"
+        uuid cancelled_by
+        text cancel_reason "required with cancelled_at"
+        timestamptz created_at
+        uuid created_by
+        timestamptz updated_at
+        uuid updated_by
+    }
+    CREDIT_NOTES {
+        text reference PK "CN-000001"
+        text bill_reference FK
+        int amount "cents, not more than the bill balance"
+        text reason "return or discount"
+        date issued_on
+        timestamptz cancelled_at "null unless cancelled"
+        uuid cancelled_by
+        text cancel_reason
+        timestamptz created_at
+        uuid created_by
     }
     PAYMENTS {
         text reference PK "RC-000123; older ones CASH-1"
@@ -182,19 +202,31 @@ erDiagram
 
 ## Design rules
 
-1. **Balances are calculated, never stored.** A bill's balance is its amount less the allocations from payments that are still active: not bounced and not reversed (`bill_balance()`, BR-1). Shop credit is calculated the same way (`shop_credit()`). Status (Pending, Partly paid, Overdue, Paid) is worked out from the balance and the due date. There is no balance or status column to fall out of step.
+1. **Balances are calculated, never stored.** A bill's balance is its amount less the allocations from payments that are still active (not bounced, not reversed) less its active credit notes; a cancelled bill owes nothing (`bill_balance()`, BR-1). Shop credit is calculated the same way (`shop_credit()`). Status (Cancelled, Paid, Overdue, Partly paid, Pending) is worked out from the balance and the due date (`bill_balance_of()` and `bill_status_of()`, used by the `bill_state` view for every bill at once). There is no balance or status column to fall out of step.
 2. **Money is integer cents.** `Rs 12,500.00` is stored as `1250000`. No floating-point rounding.
-3. **Nothing is hard-deleted.** Removing a company from a shop sets `customer_companies.active = false`; a bank is switched off the same way. A payment is reversed with a reason (`reversed_at`) and stays visible; bills will be cancelled with a reason in step 5.
+3. **Nothing is hard-deleted.** Removing a company from a shop sets `customer_companies.active = false`; a bank is switched off the same way. A payment is reversed, a bill cancelled and a credit note cancelled with a reason; all stay visible.
 4. **The app never touches tables directly.** Row level security is on and table access is revoked. Every read and write goes through a `security definer` function that checks the caller's role first:
 
    | Function | Who | What |
    |---|---|---|
-   | `credit_book_catalog()` | staff | companies, shops, active banks, cheque number length and the caller's role |
-   | `credit_book_dashboard()` | staff | bills, allocations, and every payment with its cheque and reversal |
+   | `credit_book_catalog()` | staff | companies, shops, active banks, cheque number length, the next BL- reference and the caller's role |
+   | `credit_book_summary()` | staff | dashboard and menu badges, one row per company: owed, overdue, collected this month, cheques waiting, ready to bank and returned, five most overdue bills |
+   | `credit_book_bill_list(...)` | staff | one page of bills (newest first) with balance and status, and the count for each status tab; company, status, search, route and date filters |
+   | `credit_book_bill(text)` | staff | one bill with its payments, credit notes and corrections |
+   | `credit_book_customer(int)` | staff | one shop's bills, payments, credit notes and corrections, in every company |
+   | `credit_book_customer_list(...)` | staff | one page of shops, most owed first, with owed, overdue, owed to every company and oldest overdue bill |
+   | `credit_book_ageing(text)` | staff | what each shop owes by days past due |
+   | `credit_book_cheque_list(...)` | staff | one page of cheques in a tab, with the count for each tab and the amount in view |
+   | `credit_book_cheque_lookup(text, text)` | staff | BR-7: earlier payments with the same cheque number and bank |
+   | `credit_book_dashboard()` | staff | every bill and payment at once. No longer used by the app (too slow with years of data); kept for existing callers and tests |
    | `add_customer(...)` | staff; credit terms owner only | new shop and its company links |
    | `update_customer(...)` | staff; credit terms owner only | edit a shop; refuses to remove a company with open bills |
    | `set_customer_blacklist(...)`, `clear_customer_blacklist(...)` | owner | FR-32 reminder |
    | `add_bill(...)` | staff | new bill with the next BL- number |
+   | `correct_bill(...)` | owner | FR-17: printed number, date, amount, credit period, with a reason; not below what is paid |
+   | `cancel_bill(text, text)` | owner | FR-17: with a reason, once its payments are reversed and credit notes cancelled |
+   | `add_credit_note(...)` | staff | FR-33: CN- reference, up to the bill's balance |
+   | `cancel_credit_note(text, text)` | owner | BR-6: with a reason |
    | `record_payment(...)` | staff | cash or cheque payment, RC- receipt, oldest bill first, rest kept as shop credit, one transaction |
    | `apply_shop_credit(int, int)` | staff | FR-34: applies a shop's credit with a company to its open bills |
    | `reverse_payment(text, text)` | owner | FR-35: reverses a payment with a reason; its bills reopen |
@@ -207,10 +239,11 @@ erDiagram
    | `set_company_order(int[])` | owner | order in the company switcher |
    | `set_company_active(int, bool)` | owner | deactivate only with no open bills; reactivate any time |
    | `bill_balance(text)`, `shop_credit(int, int)`, `allocate_payment(text, text[])` | internal | used by the functions above |
+   | `bill_state` (view), `bill_balance_of(...)`, `bill_status_of(...)`, `bill_rows_json(text[])`, `payments_json(text[])`, `bill_slice_json(text[], text[])` | internal | BR-1 for many bills at once, and the JSON shapes the screen functions share |
 
 5. **Uniqueness the SRS asks for is enforced in the database:** shop name plus town (ignoring case), printed bill number per company, company name and bill prefix.
 6. **Dates use Sri Lanka time.** "Today" is `(now() at time zone 'Asia/Colombo')::date`.
-7. **Every change is logged (FR-45).** Triggers on companies, customers, customer_companies, bills, payments, allocations, cheques, banks and app_settings write a row to `audit_log` with the user, the row before and after, and the action and reason the function set. The app cannot read or change the log; a trigger refuses any update or delete.
+7. **Every change is logged (FR-45).** Triggers on companies, customers, customer_companies, bills, credit_notes, payments, allocations, cheques, banks and app_settings write a row to `audit_log` with the user, the row before and after, and the action and reason the function set. The app cannot read or change the log; a trigger refuses any update or delete.
 8. **Change the schema only with a new migration file.** Never edit a migration that has been applied anywhere else.
 
 ## Known leftovers
@@ -222,39 +255,18 @@ erDiagram
 
 ## Planned tables
 
-A proposal from the SRS (section 5 and BR-1 to BR-7) for what is not built yet. Payments, cheques, banks, settings and the audit log are built (see above). Each step's migration may refine names and columns; this page is updated when it lands.
+A proposal from the SRS (section 5 and BR-1 to BR-7) for what is not built yet. Payments, cheques, banks, settings, the audit log, credit notes and bill cancellation are built (see above). Each step's migration may refine names and columns; this page is updated when it lands.
 
 ![Credit Book planned tables](database-erd-planned.png)
 
 ```mermaid
 erDiagram
-    BILLS ||--o{ CREDIT_NOTES : "reduced by"
     IMPORT_BATCHES ||--o{ BILLS : "opening balance"
     AUTH_USERS ||--o| STAFF : "has a role"
 
-    CREDIT_NOTES {
-        text reference PK "step 5, CN-000001"
-        text bill_reference FK
-        int amount "cents, not more than the bill balance"
-        text reason "return or discount"
-        date issued_on
-        timestamptz cancelled_at "null unless cancelled"
-        uuid cancelled_by
-        text cancel_reason
-        timestamptz created_at
-        uuid created_by
-    }
     BILLS {
         text reference PK "existing"
-        text bill_no UK "existing; owner corrects with a reason"
-        timestamptz cancelled_at "step 5"
-        uuid cancelled_by "step 5"
-        text cancel_reason "step 5, required"
         int import_batch_id FK "step 10, opening balances"
-        timestamptz created_at "step 5"
-        uuid created_by "step 5"
-        timestamptz updated_at "step 5"
-        uuid updated_by "step 5"
     }
     IMPORT_BATCHES {
         int id PK "step 10"
@@ -275,10 +287,30 @@ erDiagram
 
 | Step | Table or columns | Purpose | SRS |
 |---|---|---|---|
-| 5 | `credit_notes` | Reduce a bill for returns or discounts, with a reason. Never more than the bill's balance. Shown as a credit line on the statement. | FR-33, BR-1 |
-| 5 | `bills` cancel and audit columns | Cancel a bill with a reason (only once its payments are reversed); correct the printed number with a reason. Plus indexes for the bill lists and the 100,000-bill speed test. | FR-17, BR-5, BR-6, NFR-1 |
 | later | `cheques.bank_charge` | Optional bank charge on a bounced cheque, added to the shop's balance (priority C). | FR-36 |
 | 10 | `import_batches` | One row per opening-balance spreadsheet import, so imported bills can be traced back. | FR-47 |
 | last | `staff` columns | Name and active flag for user management. | FR-28, FR-29 |
 
-How the balance rule changes with credit notes: a bill's balance becomes amount less active allocations less credit notes (BR-1). It stays calculated, never stored.
+
+## Speed with 100,000 bills (NFR-1)
+
+Measured on 9 Dec 2026 in a throwaway PostgreSQL 17 container (never the shared or local database): 1,000 shops, 4 companies, 100,000 bills over five years, 97,000 payments, 12,000 cheques.
+
+Since `202612110001` each screen asks only for what it shows. The app loads the catalog once, then each screen calls its own function; lists come 50 rows at a time.
+
+| Call | Time | Size | Screen |
+|---|---|---|---|
+| `credit_book_catalog()` | 40 ms | 190 KB | loaded once: companies, shops, banks |
+| `credit_book_summary()` | 0.47 s | 6 KB | dashboard and menu badges |
+| `credit_book_bill_list()` | 0.24 to 0.8 s | 16 KB | Bills; slowest when searching by shop name |
+| `credit_book_bill(text)` | 10 ms | 1 KB | one bill |
+| `credit_book_customer(int)` | 19 ms | 58 KB | one shop, its statement, and the payment and bill forms |
+| `credit_book_customer_list()` | 0.3 to 0.45 s | 4 KB | Customers |
+| `credit_book_ageing()` | 0.3 s | 3 KB | Ageing report |
+| `credit_book_cheque_list()` | 50 to 60 ms | up to 23 KB | Cheques |
+| `credit_book_cheque_lookup(...)` | 3 ms | 0.5 KB | duplicate-cheque check |
+| `record_payment`, `add_credit_note`, `correct_bill` | 5 to 120 ms | | saving |
+| `credit_book_companies()` | 0.3 s | | Settings > Companies (rewritten in `202612100001`; was 5.7 s) |
+| `credit_book_dashboard()` | 8.7 to 9.4 s | 55 MB | no longer used by the app |
+
+The functions that cover every bill (summary, bill list, shop list, ageing) work out all balances in one pass with the `bill_state` view (0.3 s for 100,000 bills). Working them out one bill at a time took 1.4 s. A page of bills, one bill or one shop adds up only its own allocations.

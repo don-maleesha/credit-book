@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router'
 import type { Session } from '@supabase/supabase-js'
-import type { Catalog } from './catalog'
+import type { Catalog } from './domain/catalog'
 import { useToast } from './components/Toast'
 import { en } from './i18n/en'
-import { sriLankaDate } from './ledger'
+import { sriLankaDate } from './domain/ledger'
 import { Ageing } from './pages/Ageing'
 import { BillPage } from './pages/BillPage'
 import { Bills } from './pages/Bills'
@@ -17,12 +17,12 @@ import { Settings } from './pages/Settings'
 import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
-import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
+import { StoreProvider, useDemoStore, type Store } from './store'
 import {
-  addBank, addBill, addCompany, addCustomer, applyShopCredit, client, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
-  loadDashboard, recordPayment, reversePayment, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
-  undoChequeStatus, updateBank, updateCompany, updateCustomer, type Snapshot,
-} from './supabase'
+  addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
+  recordPayment, reversePayment, rpc, serverQueries, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
+  undoChequeStatus, updateBank, updateCompany, updateCustomer,
+} from './api'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
 // so the app opens straight to the dashboard. The real sign-in step comes at the end of the plan.
@@ -60,15 +60,18 @@ function DemoApp() {
 
 // The staff member's name and the distributor's name come from Settings in step 3; until then the sign-in email is shown.
 function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
-  const [snapshot, setSnapshot] = useState<Snapshot & { catalog: Catalog }>()
+  // NFR-1: only the catalog (companies, shops, banks) loads up front; each screen asks for its own bills and payments.
+  const [catalog, setCatalog] = useState<Catalog>()
+  // Bumped after every save, so each screen asks again.
+  const [version, setVersion] = useState(0)
   // 'access' when the database says this account is not staff, so the screen can offer Sign out.
   const [failed, setFailed] = useState<false | 'load' | 'access'>(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let current = true
-    Promise.all([loadDashboard(), loadCatalog()]).then(
-      ([data, catalog]) => { if (current) setSnapshot({ ...data, catalog }) },
+    loadCatalog().then(
+      (data) => { if (current) setCatalog(data) },
       (error: { code?: string }) => { if (current) setFailed(error?.code === '42501' ? 'access' : 'load') },
     )
     return () => { current = false }
@@ -76,22 +79,23 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
 
   // After a save, wait for fresh data so the next screen (for example the new shop's page) can find it.
   const refresh = useCallback(async () => {
-    const [data, catalog] = await Promise.all([loadDashboard(), loadCatalog()])
-    setSnapshot({ ...data, catalog })
+    const data = await loadCatalog()
+    setCatalog(data)
+    setVersion((count) => count + 1)
   }, [])
   const today = sriLankaDate(new Date())
   const store = useMemo<Store | null>(() => {
-    if (!snapshot) return null
-    const { ledger, records } = ledgerFromServer(snapshot, snapshot.catalog, today)
-    const companyId = (name: string) => snapshot.catalog.companies.find((company) => company.name === name)?.id ?? 0
-    const bankId = (name: string) => snapshot.catalog.banks?.find((bank) => bank.name === name)?.id ?? 0
-    const unavailable = async () => { throw new Error(en.bill.cancelUnavailable) }
+    if (!catalog) return null
+    const customers = customersFromCatalog(catalog)
+    const companyId = (name: string) => catalog.companies.find((company) => company.name === name)?.id ?? 0
+    const bankId = (name: string) => catalog.banks?.find((bank) => bank.name === name)?.id ?? 0
     const chequeState = { Deposited: 'deposited', Cleared: 'cleared', Bounced: 'bounced' } as const
     return {
-      demo: false, today, distributor: '', user: { name: userName, isOwner: snapshot.catalog.isOwner },
-      companies: snapshot.catalog.companies.map((company) => company.name),
-      banks: (snapshot.catalog.banks ?? []).map((bank) => bank.name), chequeLength: snapshot.catalog.chequeNumberLength ?? 6, routes: [...new Set(snapshot.catalog.customers.map((customer) => customer.route).filter(Boolean))],
-      ledger, can: { cheques: true, cancelBill: false }, nextRef: nextReference(records),
+      demo: false, today, distributor: '', user: { name: userName, isOwner: catalog.isOwner },
+      companies: catalog.companies.map((company) => company.name),
+      banks: (catalog.banks ?? []).map((bank) => bank.name), chequeLength: catalog.chequeNumberLength ?? 6, routes: [...new Set(catalog.customers.map((customer) => customer.route).filter(Boolean))],
+      customers, queries: serverQueries(rpc, customers, today), cache: new Map(),
+      can: { cheques: true, cancelBill: true }, nextRef: catalog.nextBillReference ?? '',
       async addBill(input) {
         const reference = await addBill({ customerId: Number(input.customer), companyId: companyId(input.company), billNo: input.no, billDate: input.date, amount: input.amount, creditPeriod: input.days })
         await refresh()
@@ -133,7 +137,17 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
         await refresh()
       },
       async undoCheque(id, reason) { await undoChequeStatus(id, reason); await refresh() },
-      cancelBill: unavailable,
+      async cancelBill(ref, reason) { await cancelBill(ref, reason); await refresh() },
+      async correctBill(ref, fields, reason) {
+        await correctBill(ref, { billNo: fields.no, billDate: fields.date, amount: fields.amount, creditPeriod: fields.days }, reason)
+        await refresh()
+      },
+      async addCreditNote(bill, amount, reason, date) {
+        const reference = await addCreditNote(bill, amount, reason, date)
+        await refresh()
+        return reference
+      },
+      async cancelCreditNote(id, reason) { await cancelCreditNote(id, reason); await refresh() },
       companyAdmin: {
         async list() {
           return (await loadCompanies()).map((company) => ({ id: String(company.id), name: company.name, prefix: company.billPrefix,
@@ -151,7 +165,9 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
         async setActive(id, active) { await setBankActive(Number(id), active); await refresh() },
       },
     }
-  }, [snapshot, today, userName, refresh])
+    // version is not read here: a new store after each save is what makes the screens ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog, version, today, userName, refresh])
 
   if (failed === 'access') return <CenteredMessage>
     <p role="alert">{en.app.notStaff(userName)}</p>

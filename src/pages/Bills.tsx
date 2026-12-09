@@ -1,28 +1,37 @@
-import { Co, Dash, GoRow, LateTag, Pill } from '../components/ui'
-import { formatDate, formatMoney } from '../format'
+import { useState } from 'react'
+import { Co, Dash, GoRow, LateTag, Pager, Pill, Waiting } from '../components/ui'
+import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
-import { inCompany, type Bill, type Customer } from '../model'
+import type { Bill, Customer } from '../domain/model'
+import { pageSize } from '../domain/queries'
 import { useCompany } from '../shell/company'
 import { useWorkspace, type BillFilter } from '../shell/workspace'
 import { useStore } from '../store'
+import { useQuery, useSettled } from '../store/query'
 
 const t = en.bills
-const filters: BillFilter[] = ['All', 'Pending', 'Partly paid', 'Overdue', 'Paid']
+const filters: BillFilter[] = ['All', 'Pending', 'Partly paid', 'Overdue', 'Paid', 'Cancelled']
 
-/** Prototype vBills() and fillBills(). Search matches both bill numbers and the shop (FR-11/12). */
+/** Prototype vBills() and fillBills(). Search matches both bill numbers and the shop (FR-11/12); route and bill-date filters (FR-15). */
 export function Bills() {
   const store = useStore()
   const { company } = useCompany()
   const workspace = useWorkspace()
-  const customers = store.ledger.customers
-  const q = workspace.billSearch.trim().toLowerCase()
-  const base = store.ledger.bills.filter(inCompany(company)).filter((bill) => {
-    if (!q) return true
-    const shop = customers.find((item) => item.id === bill.customer)
-    return [bill.no, bill.ref, shop?.name ?? '', shop?.town ?? ''].some((value) => value.toLowerCase().includes(q))
-  })
-  const list = base.filter((bill) => workspace.billFilter === 'All' || bill.status === workspace.billFilter)
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+  const customers = store.customers
+  const [route, setRoute] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const search = useSettled(workspace.billSearch)
+  // NFR-1: one page at a time. A new filter starts again from the first page.
+  const shownFilters = { company, status: workspace.billFilter, search: search.trim(), route, from, to }
+  const signature = JSON.stringify(shownFilters)
+  const [page, setPage] = useState({ signature, offset: 0 })
+  const offset = page.signature === signature ? page.offset : 0
+  const query = { ...shownFilters, offset, limit: pageSize }
+  const result = useQuery('bills:' + JSON.stringify(query), (queries) => queries.bills(query), true)
+  const list = result.data
+  const count = (filter: BillFilter) => (list ? filter === 'All' ? list.all : list.counts[filter] ?? 0 : 0)
+  const shown = list ? workspace.billFilter === 'All' ? list.all : list.counts[workspace.billFilter] ?? 0 : 0
 
   return <>
     <div className="page-head"><div><h1>{t.title}</h1><p>{t.subtitle}</p></div>
@@ -37,10 +46,24 @@ export function Bills() {
         <div className="chips">{filters.map((filter) =>
           <button key={filter} type="button" className={workspace.billFilter === filter ? 'chip on' : 'chip'} aria-pressed={workspace.billFilter === filter}
             onClick={() => workspace.setBillFilter(filter)}>
-            {t.filters[filter]}<b>{filter === 'All' ? base.length : base.filter((bill) => bill.status === filter).length}</b>
+            {t.filters[filter]}<b>{count(filter)}</b>
           </button>)}</div>
       </div>
-      <BillTable bills={list} customers={customers} />
+      <div className="toolbar">
+        {store.routes.length > 0 && <select aria-label={t.route} value={route} onChange={(event) => setRoute(event.target.value)}>
+          <option value="">{t.allRoutes}</option>
+          {store.routes.map((name) => <option key={name}>{name}</option>)}
+        </select>}
+        <label className="tag" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{t.from}
+          <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label className="tag" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{t.to}
+          <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
+        {(route || from || to) && <button type="button" className="btn sm" onClick={() => { setRoute(''); setFrom(''); setTo('') }}>{t.clear}</button>}
+      </div>
+      {list ? <>
+        <BillTable bills={list.rows} customers={customers} />
+        <Pager offset={offset} limit={pageSize} total={shown} onChange={(next) => setPage({ signature, offset: next })} />
+      </> : <Waiting error={result.error} retry={result.retry} />}
     </section>
   </>
 }
@@ -54,9 +77,11 @@ export function BillTable({ bills, customers }: { bills: Bill[]; customers: Cust
       <th className="r">{c.amount}</th><th className="r">{c.received}</th><th className="r">{c.balance}</th><th>{c.status}</th></tr></thead>
     <tbody>{bills.map((bill) => {
       const shop = customers.find((item) => item.id === bill.customer)
+      // Bills entered before shops were registered carry only the shop's name.
+      const name = shop?.name ?? (bill.customer.startsWith('shop:') ? bill.customer.slice(5) : '')
       return <GoRow key={bill.ref} to={`/bills/${encodeURIComponent(bill.ref)}`} className={bill.status === 'Cancelled' ? 'struck' : undefined}>
         <td className="mono">{bill.no}<span className="sub" style={{ fontWeight: 400 }}>{bill.ref}</span></td>
-        <td className="wrap">{shop?.name}<span className="sub">{shop?.town}</span></td>
+        <td className="wrap">{name}<span className="sub">{shop?.town}</span></td>
         <td className="wrap"><Co name={bill.company} /></td>
         <td>{formatDate(bill.date)}</td>
         <td className="wrap">{formatDate(bill.due)}<span className="sub"><LateTag bill={bill} /></span></td>

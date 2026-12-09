@@ -79,7 +79,7 @@ Use a separate branch for each change and merge through pull requests. Extend th
 
 ## Before handling live balances
 
-This slice records and allocates cash payments, with a receipt number and staff attribution. Company administration, shop editing and blacklisting, cheque entry and transitions, full audit history, statements and report exports are pending. The dashboard currently loads a single snapshot. Move large report calculations and pagination to the database before validating the five-year data target.
+This slice records and allocates cash payments, with a receipt number and staff attribution. Company administration, shop editing and blacklisting, cheque entry and transitions, full audit history, statements and report exports are pending. Each screen asks the database only for what it shows, and lists load 50 rows at a time, so screens stay under 2 seconds with five years of data (NFR-1; timings in [docs/database-design.md](docs/database-design.md)).
 
 Cash payments that exceed the selected open balances are rejected while the advance-credit rule is open. Enter original bill dates when importing opening bills. Existing records without a bill date use the due date as a fallback for allocation order. Existing bills with free-text shop names remain visible and payable. Link them to a verified shop record before using their balances for credit-limit previews.
 

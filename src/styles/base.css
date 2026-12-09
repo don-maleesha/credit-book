@@ -110,6 +110,8 @@ tr.struck td{text-decoration:line-through;color:var(--muted)}
 .tag.ok{color:var(--ok);font-weight:600}
 
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px}
+.toolbar + .toolbar{padding-top:0}
+.toolbar select,.toolbar input[type=date]{border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:8px;padding:6px 10px;font:inherit;font-size:.86rem}
 .search{flex:1 1 220px;min-width:0;max-width:340px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 12px;}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 12px;cursor:pointer;font-weight:500;font-size:.84rem}
@@ -177,6 +179,8 @@ td.zero{color:var(--muted)}
 .alloc .ok{color:var(--ok)} .alloc .warn{color:var(--warn)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;z-index:30;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+.pager [role=status]{margin-right:auto}
 
 /* calm dashboard */
 .dash{display:flex;flex-direction:column;gap:22px}
@@ -290,3 +294,12 @@ td.zero{color:var(--muted)}
   .app{display:block;padding:0}
   .panel{box-shadow:none}
 }
+
+/* Shop search (FR-10): an input with a list of matching shops under it. */
+.combo{position:relative}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;margin:0;padding:4px;list-style:none;background:var(--surface);
+  border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:260px;overflow-y:auto}
+.combo-list li{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:6px;cursor:pointer}
+.combo-list li.on{background:var(--surface-2)}
+.combo-list li b{font-weight:600}
+.combo-list .combo-none{cursor:default;color:var(--muted);font-size:.84rem}

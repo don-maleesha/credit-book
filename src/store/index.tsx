@@ -1,10 +1,10 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { demoBanks, demoCompanies } from './demoData'
-import { en } from './i18n/en'
-import { sriLankaDate } from './ledger'
-import { addDays, compute, daysBetween, isActive, unapplied, type BillRecord, type Cheque, type ChequeStatus, type Customer, type Ledger, type Payment } from './model'
-import type { Catalog } from './catalog'
-import type { Snapshot } from './supabase'
+import { formatMoney } from '../domain/format'
+import { en } from '../i18n/en'
+import { sriLankaDate } from '../domain/ledger'
+import { addDays, compute, daysBetween, isActive, unapplied, type BillFields, type BillRecord, type Cheque, type ChequeStatus, type CreditNote, type Customer, type Payment } from '../domain/model'
+import { ledgerQueries, type Queries } from '../domain/queries'
 
 export type NewBill = { customer: string; company: string; no: string; amount: number; date: string; days: number }
 export type NewCustomer = Omit<Customer, 'id' | 'blacklist'>
@@ -57,7 +57,11 @@ export type Store = {
   /** BR-7: digits in a cheque number (a setting, 6 by default). */
   chequeLength: number
   routes: string[]
-  ledger: Ledger
+  /** Every shop (FR-6). Bills and payments are asked for screen by screen through queries (NFR-1). */
+  customers: Customer[]
+  queries: Queries
+  /** Answers already asked for since the last change, so two parts of a screen share one request. */
+  cache: Map<string, Promise<unknown>>
   can: Abilities
   /** The system reference the next bill will get (shown as "assigned on save"). */
   nextRef: string
@@ -74,7 +78,14 @@ export type Store = {
   setCheque(paymentId: string, to: ChequeStatus, reason?: string): Promise<void>
   /** FR-37, owner only: undoes the last status change. */
   undoCheque(paymentId: string, reason: string): Promise<void>
+  /** FR-17, owner only: once its payments are reversed and its credit notes cancelled. */
   cancelBill(ref: string, reason: string): Promise<void>
+  /** FR-17, BR-5, owner only. */
+  correctBill(ref: string, fields: BillFields, reason: string): Promise<void>
+  /** FR-33: owner or clerk, up to the balance. Returns the CN- reference. */
+  addCreditNote(bill: string, amount: number, reason: string, date: string): Promise<string>
+  /** BR-6, owner only. */
+  cancelCreditNote(id: string, reason: string): Promise<void>
   companyAdmin: CompanyAdmin
   bankAdmin: BankAdmin
   reset?(): void
@@ -103,6 +114,7 @@ type DemoState = {
   companies: DemoCompany[]; banks: DemoBank[]; customers: Customer[]; bills: BillRecord[]; payments: Payment[]; nextPayment: number
   /** Earlier states of each cheque, newest last, so the owner can undo (FR-37). */
   chequeTrail: Record<string, Cheque[]>
+  creditNotes: CreditNote[]
 }
 
 /** Test mode starts empty: add customers, bills and payments to try the whole flow. */
@@ -111,7 +123,7 @@ function emptyState(): DemoState {
   return {
     companies: demoCompanies.map((name, index) => ({ id: String(index + 1), name, prefix: prefixes[index] ?? name.slice(0, 2).toUpperCase(), active: true })),
     banks: demoBanks.map((name, index) => ({ id: String(index + 1), name, active: true })),
-    customers: [], bills: [], payments: [], nextPayment: 1, chequeTrail: {},
+    customers: [], bills: [], payments: [], nextPayment: 1, chequeTrail: {}, creditNotes: [],
   }
 }
 
@@ -121,15 +133,18 @@ export function useDemoStore(): Store {
   const today = sriLankaDate(new Date())
 
   return useMemo<Store>(() => {
-    const ledger = compute(state.customers, state.bills, state.payments, today)
+    const ledger = compute(state.customers, state.bills, state.payments, today, state.creditNotes)
     return {
       demo: true, today, distributor: '',
       user: { name: 'Test mode', isOwner: true },
       companies: state.companies.filter((company) => company.active).map((company) => company.name),
-      banks: state.banks.filter((bank) => bank.active).map((bank) => bank.name), chequeLength: 6, routes: [...new Set(state.customers.map((customer) => customer.route).filter(Boolean))], ledger,
+      banks: state.banks.filter((bank) => bank.active).map((bank) => bank.name), chequeLength: 6, routes: [...new Set(state.customers.map((customer) => customer.route).filter(Boolean))],
+      customers: state.customers, queries: ledgerQueries(ledger, today), cache: new Map(),
       can: { cheques: true, cancelBill: true },
       nextRef: nextReference(state.bills),
       async addBill(input) {
+        const existing = state.bills.find((bill) => bill.company === input.company && bill.no.toLowerCase() === input.no.toLowerCase())
+        if (existing) throw new Error(en.newBill.duplicate(input.no, input.company, existing.ref))
         const ref = nextReference(state.bills)
         const bill: BillRecord = { ref, no: input.no, company: input.company, customer: input.customer, date: input.date, due: addDays(input.date, input.days), amount: input.amount }
         setState((current) => ({ ...current, bills: [...current.bills, bill] }))
@@ -238,7 +253,40 @@ export function useDemoStore(): Store {
         }))
       },
       async cancelBill(ref, reason) {
-        setState((current) => ({ ...current, bills: current.bills.map((bill) => (bill.ref === ref ? { ...bill, cancelled: { reason, on: today } } : bill)) }))
+        const bill = ledger.bills.find((item) => item.ref === ref)
+        if (!bill || bill.cancelled) throw new Error(en.bill.alreadyCancelled)
+        if (bill.paid) throw new Error(en.bill.reverseFirst)
+        if (bill.credited) throw new Error(en.bill.cancelNotesFirst)
+        setState((current) => ({ ...current, bills: current.bills.map((item) => (item.ref === ref ? { ...item, cancelled: { reason, on: today } } : item)) }))
+      },
+      async correctBill(ref, fields, reason) {
+        const bill = ledger.bills.find((item) => item.ref === ref)
+        if (!bill || bill.cancelled) throw new Error(en.bill.alreadyCancelled)
+        const existing = ledger.bills.find((item) => item.ref !== ref && item.company === bill.company && item.no === fields.no)
+        if (existing) throw new Error(en.newBill.duplicate(fields.no, bill.company, existing.ref))
+        const covered = bill.paid + bill.credited
+        if (fields.amount < covered) throw new Error(en.correct.belowPaid(formatMoney(covered)))
+        const before: BillFields = { no: bill.no, date: bill.date, amount: bill.amount, days: daysBetween(bill.due, bill.date) }
+        setState((current) => ({
+          ...current,
+          bills: current.bills.map((item) => (item.ref === ref ? {
+            ...item, no: fields.no, date: fields.date, due: addDays(fields.date, fields.days), amount: fields.amount,
+            corrections: [...(item.corrections ?? []), { on: today, reason, before, after: fields }],
+          } : item)),
+        }))
+      },
+      async addCreditNote(billRef, amount, reason, date) {
+        const bill = ledger.bills.find((item) => item.ref === billRef)
+        if (!bill || bill.cancelled) throw new Error(en.bill.alreadyCancelled)
+        if (amount > bill.balance) throw new Error(en.creditNote.tooMuch(formatMoney(bill.balance)))
+        const id = 'CN-' + String(state.creditNotes.length + 1).padStart(6, '0')
+        setState((current) => ({ ...current, creditNotes: [...current.creditNotes, { id, bill: billRef, amount, reason, date }] }))
+        return id
+      },
+      async cancelCreditNote(id, reason) {
+        const note = state.creditNotes.find((item) => item.id === id)
+        if (!note || note.cancelled) throw new Error(en.creditNote.alreadyCancelled)
+        setState((current) => ({ ...current, creditNotes: current.creditNotes.map((item) => (item.id === id ? { ...item, cancelled: { reason, on: today } } : item)) }))
       },
       companyAdmin: {
         async list() {
@@ -311,73 +359,6 @@ export function useDemoStore(): Store {
       reset() { setState(emptyState()) },
     }
   }, [state, today])
-}
-
-/** Maps the server's dashboard and catalog to the screen model. */
-export function ledgerFromServer(snapshot: Snapshot, catalog: Catalog, today: string) {
-  const companyName = new Map(catalog.companies.map((company) => [company.id, company.name]))
-  const customers: Customer[] = catalog.customers.map((customer) => ({
-    id: String(customer.id), name: customer.shop, town: customer.town, owner: customer.ownerName || '—',
-    phone: customer.phone || '—', route: customer.route, limit: customer.creditLimit, days: customer.creditPeriod,
-    companies: customer.companyIds.map((id) => companyName.get(id) ?? '').filter(Boolean),
-    blacklist: customer.blacklist ? {
-      reason: customer.blacklist.reason, on: customer.blacklist.on,
-      companies: customer.blacklist.companyIds.length ? customer.blacklist.companyIds.map((id) => companyName.get(id) ?? '').filter(Boolean) : undefined,
-    } : undefined,
-  }))
-  // Bills entered before shops were registered carry only a shop name.
-  for (const bill of snapshot.bills) {
-    if (bill.customerId || customers.some((customer) => customer.id === 'shop:' + bill.shop)) continue
-    customers.push({ id: 'shop:' + bill.shop, name: bill.shop, town: '', owner: '—', phone: '—', route: '', limit: 0, days: 0, companies: [bill.company] })
-  }
-  const bills: BillRecord[] = snapshot.bills.map((bill) => ({
-    ref: bill.reference, no: bill.billNo ?? bill.reference, company: bill.company,
-    customer: bill.customerId ? String(bill.customerId) : 'shop:' + bill.shop,
-    date: bill.billDate, due: bill.dueDate, amount: bill.amount,
-  }))
-  const customerOf = new Map(bills.map((bill) => [bill.ref, bill]))
-  const states: Record<string, ChequeStatus> = { in_hand: 'Received', deposited: 'Deposited', cleared: 'Cleared', bounced: 'Bounced' }
-  const grouped = new Map<string, Payment>()
-  if (snapshot.payments) {
-    // Since migration 202612090001 the server sends whole payments, with cheque details and reversals.
-    for (const payment of snapshot.payments) {
-      const first = customerOf.get(payment.allocations[0]?.bill ?? '')
-      const cheque = payment.cheque
-      grouped.set(payment.reference, {
-        id: payment.reference, date: payment.receivedOn,
-        customer: payment.customerId ? String(payment.customerId) : first?.customer ?? '',
-        company: payment.company ?? first?.company ?? '',
-        method: payment.method === 'cash' ? 'Cash' : 'Cheque', amount: payment.amount,
-        alloc: payment.allocations.map((item) => ({ bill: item.bill, amount: item.amount })),
-        cheque: cheque ? {
-          no: cheque.no, bank: cheque.bank, date: cheque.date, status: states[payment.state] ?? 'Received',
-          deposited: cheque.depositedOn ?? undefined, cleared: cheque.clearedOn ?? undefined, bounced: cheque.bouncedOn ?? undefined,
-          reason: cheque.bounceReason ?? undefined, branch: cheque.branch ?? undefined, redepositOf: cheque.redepositOf ?? undefined,
-        } : payment.method === 'cheque' ? { no: '', bank: '', date: '', status: states[payment.state] ?? 'Received' } : undefined,
-        reversed: payment.reversed ?? undefined,
-      })
-    }
-  } else {
-    // Older servers: put the pieces of one payment (one per bill) back together, keyed by its reference.
-    snapshot.allocations.forEach((allocation, index) => {
-      const key = allocation.paymentReference ?? `A${index + 1}`
-      const piece = { bill: allocation.billReference, amount: allocation.amount }
-      const existing = grouped.get(key)
-      if (existing) {
-        existing.amount += allocation.amount
-        existing.alloc.push(piece)
-        return
-      }
-      const bill = customerOf.get(allocation.billReference)
-      grouped.set(key, {
-        id: key, date: allocation.receivedOn ?? null, customer: bill?.customer ?? '', company: bill?.company ?? '',
-        method: allocation.state === 'cash' ? 'Cash' : 'Cheque', amount: allocation.amount, alloc: [piece],
-        cheque: allocation.state === 'cash' ? undefined : { no: '', bank: '', date: '', status: states[allocation.state] },
-      })
-    })
-  }
-  const payments = [...grouped.values()]
-  return { ledger: compute(customers, bills, payments, today), records: bills }
 }
 
 export { nextReference }

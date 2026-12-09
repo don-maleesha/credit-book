@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useToast } from '../components/Toast'
 import { BounceForm, UndoChequeForm } from '../forms/ConfirmForms'
 import { en } from '../i18n/en'
-import { daysBetween, type ChequeStatus, type Payment } from '../model'
+import { daysBetween, type ChequeStatus, type Payment } from '../domain/model'
 import { useStore } from '../store'
 
 /** BR-3: the status each step goes back to when the owner undoes it (FR-37). */

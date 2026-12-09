@@ -1,9 +1,9 @@
-import { GoRow } from '../components/ui'
-import { formatDate, formatMoney } from '../format'
+import { GoRow, Waiting } from '../components/ui'
+import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
-import { ageBuckets, inCompany } from '../model'
 import { useCompany } from '../shell/company'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 
 const t = en.ageing
 
@@ -11,11 +11,12 @@ const t = en.ageing
 export function Ageing() {
   const store = useStore()
   const { company } = useCompany()
-  const bills = store.ledger.bills.filter(inCompany(company))
-  const rows = store.ledger.customers
-    .map((customer) => {
-      const buckets = ageBuckets(bills.filter((bill) => bill.customer === customer.id))
-      return { customer, buckets, total: buckets.reduce((a, b) => a + b, 0) }
+  const result = useQuery('ageing:' + company, (queries) => queries.ageing(company), true)
+  const shop = new Map(store.customers.map((customer) => [customer.id, customer]))
+  const rows = (result.data ?? [])
+    .flatMap(({ customer: id, buckets }) => {
+      const customer = shop.get(id)
+      return customer ? [{ customer, buckets, total: buckets.reduce((a, b) => a + b, 0) }] : []
     })
     .filter((row) => row.total > 0)
     .sort((a, b) => (b.buckets[4] + b.buckets[3] + b.buckets[2]) - (a.buckets[4] + a.buckets[3] + a.buckets[2]) || b.total - a.total)
@@ -30,7 +31,7 @@ export function Ageing() {
       <div key={index} className={`bucket ${tone(value, index)}`}>
         <div className="k">{t.buckets[index]}</div><div className="v">{formatMoney(value)}</div>
         <div className="tag">{t.ofTotal(grand ? Math.round(value / grand * 100) : 0)}</div></div>)}</div>
-    <section className="panel" aria-label={t.title}>{rows.length === 0 ? <div className="empty">{en.app.noAgeing}</div> : <div className="tbl-wrap"><table>
+    <section className="panel" aria-label={t.title}>{!result.data ? <Waiting error={result.error} retry={result.retry} /> : rows.length === 0 ? <div className="empty">{en.app.noAgeing}</div> : <div className="tbl-wrap"><table>
       <thead><tr><th>{t.customer}</th>{t.buckets.map((name) => <th key={name} className="r">{name}</th>)}<th className="r">{t.total}</th></tr></thead>
       <tbody>{rows.map(({ customer, buckets, total }) => <GoRow key={customer.id} to={`/customers/${encodeURIComponent(customer.id)}`}>
         <td><b style={{ fontWeight: 600 }}>{customer.name}</b><span className="sub">{customer.town}</span></td>

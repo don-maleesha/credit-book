@@ -1,10 +1,13 @@
 import { Link, useNavigate } from 'react-router'
-import { formatDate, formatMoney } from '../format'
+import { Waiting } from '../components/ui'
+import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
-import { daysBetween, inCompany, initials, sumBalance } from '../model'
+import { initials } from '../domain/model'
+import { scopeSummary } from '../domain/queries'
 import { useCompany } from '../shell/company'
 import { useWorkspace } from '../shell/workspace'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 
 const t = en.dashboard
 
@@ -14,40 +17,24 @@ export function Dashboard() {
   const { company, companies, setCompany } = useCompany()
   const workspace = useWorkspace()
   const navigate = useNavigate()
-  const { today, ledger } = store
-  const scoped = inCompany(company)
-
-  const bills = ledger.bills.filter(scoped)
-  const open = bills.filter((bill) => bill.balance > 0)
-  const overdue = open.filter((bill) => bill.status === 'Overdue')
-  // Reversed payments no longer count (FR-35).
-  const payments = ledger.payments.filter((payment) => !payment.reversed && scoped(payment))
-  const cheques = payments.filter((payment) => payment.cheque)
-  const ready = cheques.filter((payment) => payment.cheque!.status === 'Received' && payment.cheque!.date && daysBetween(payment.cheque!.date, today) <= 0)
-  // A returned cheque already presented again needs no more attention.
-  const bounced = cheques.filter((payment) => payment.cheque!.status === 'Bounced' && !cheques.some((other) => other.cheque!.redepositOf === payment.id))
+  const { today } = store
+  const summary = useQuery('summary', (queries) => queries.summary(), true)
+  const rows = summary.data ?? []
+  const scoped = scopeSummary(rows, company)
   const month = Number(today.slice(5, 7)) - 1
-  const monthKey = today.slice(0, 7)
-  const collected = payments.reduce((total, payment) => {
-    const day = payment.cheque ? (payment.cheque.status === 'Cleared' ? payment.cheque.cleared : null) : payment.date
-    return day?.startsWith(monthKey) ? total + payment.amount : total
-  }, 0)
-  const total = sumBalance(open)
-  const late = sumBalance(overdue)
+  const total = scoped.outstanding
+  const late = scoped.overdue
   const notDue = total - late
-  const waiting = cheques.filter((payment) => payment.cheque!.status === 'Received' || payment.cheque!.status === 'Deposited')
-    .reduce((sum, payment) => sum + payment.amount, 0)
-  const worst = [...overdue].sort((a, b) => b.late - a.late).slice(0, 5)
-  const amountOf = (list: typeof cheques) => list.reduce((sum, payment) => sum + payment.amount, 0)
-  const customer = (id: string) => ledger.customers.find((item) => item.id === id)
+  const worst = scoped.followUp
+  const customer = (id: string) => store.customers.find((item) => item.id === id)
 
   const todo = [
-    { n: overdue.length, tone: 'bad', title: t.overdueBills, text: overdue.length ? t.toFollowUp(formatMoney(late)) : t.nothingOverdue,
+    { n: scoped.overdueBills, tone: 'bad', title: t.overdueBills, text: scoped.overdueBills ? t.toFollowUp(formatMoney(late)) : t.nothingOverdue,
       go: () => { workspace.setBillFilter('Overdue'); navigate('/bills') }, to: '/bills' },
     ...(store.can.cheques ? [
-      { n: ready.length, tone: 'warn', title: t.chequesToBank, text: ready.length ? t.readyToDeposit(formatMoney(amountOf(ready))) : t.noneReady,
+      { n: scoped.ready, tone: 'warn', title: t.chequesToBank, text: scoped.ready ? t.readyToDeposit(formatMoney(scoped.readyAmount)) : t.noneReady,
         go: () => { workspace.setChequeTab('Received'); navigate('/cheques') }, to: '/cheques' },
-      { n: bounced.length, tone: bounced.length ? 'bad' : 'ok', title: t.bouncedCheques, text: bounced.length ? t.toCollectAgain(formatMoney(amountOf(bounced))) : t.allClear,
+      { n: scoped.bounced, tone: scoped.bounced ? 'bad' : 'ok', title: t.bouncedCheques, text: scoped.bounced ? t.toCollectAgain(formatMoney(scoped.bouncedAmount)) : t.allClear,
         go: () => { workspace.setChequeTab('Bounced'); navigate('/cheques') }, to: '/cheques' },
     ] : []),
   ]
@@ -61,6 +48,7 @@ export function Dashboard() {
       </span>
     </div>
 
+    {!summary.data ? <section className="panel"><Waiting error={summary.error} retry={summary.retry} /></section> : <>
     <section className="hero" aria-label={t.moneyToCollect}>
       <div className="hero-main">
         <span className="eyebrow">{t.moneyToCollect}</span>
@@ -75,8 +63,8 @@ export function Dashboard() {
         </div>
       </div>
       <div className="hero-side">
-        <div className="side-stat"><span>{t.collectedIn(month)}</span><b>{formatMoney(collected)}</b></div>
-        <div className="side-stat"><span>{t.chequesWaiting}</span><b>{formatMoney(waiting)}</b></div>
+        <div className="side-stat"><span>{t.collectedIn(month)}</span><b>{formatMoney(scoped.collected)}</b></div>
+        <div className="side-stat"><span>{t.chequesWaiting}</span><b>{formatMoney(scoped.waiting)}</b></div>
       </div>
     </section>
 
@@ -91,12 +79,11 @@ export function Dashboard() {
 
     {!company && <section><div className="sec-h"><h2>{t.byCompany}</h2></div>
       <div className="cos">{companies.map((name) => {
-        const own = ledger.bills.filter((bill) => bill.company === name && bill.balance > 0)
-        const ownLate = own.filter((bill) => bill.status === 'Overdue')
+        const own = scopeSummary(rows, name)
         return <button key={name} type="button" className="cocard" onClick={() => setCompany(name)}>
           <span className="name">{name}</span>
-          <span className="amt">{formatMoney(sumBalance(own))}</span>
-          <span className="od">{ownLate.length ? <><b>{formatMoney(sumBalance(ownLate))}</b>{t.overdueSuffix}</> : t.nothingOverdue}</span>
+          <span className="amt">{formatMoney(own.outstanding)}</span>
+          <span className="od">{own.overdueBills ? <><b>{formatMoney(own.overdue)}</b>{t.overdueSuffix}</> : t.nothingOverdue}</span>
         </button>
       })}</div>
     </section>}
@@ -113,6 +100,7 @@ export function Dashboard() {
         </li>
       })}</ul> : <div className="empty">{t.noOverdue}</div>}</div>
     </section>
+    </>}
   </div>
 }
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
-import type { Customer } from '../model'
+import type { Customer } from '../domain/model'
 import { useStore } from '../store'
 
 const t = en.blacklist

@@ -3,11 +3,11 @@ import { BlacklistForm } from '../forms/BlacklistForm'
 import { NewBillForm } from '../forms/NewBillForm'
 import { NewCustomerForm } from '../forms/NewCustomerForm'
 import { PaymentForm } from '../forms/PaymentForm'
+import type { BillFilter, ChequeTab } from '../domain/model'
 import { useStore } from '../store'
 
 // Screen state the prototype keeps in S (bill filter and search, cheque tab) and the open form.
-export type BillFilter = 'All' | 'Pending' | 'Partly paid' | 'Overdue' | 'Paid'
-export type ChequeTab = 'Received' | 'Deposited' | 'Cleared' | 'Bounced' | 'All'
+export type { BillFilter, ChequeTab }
 type OpenForm =
   | { kind: 'bill'; customer?: string }
   | { kind: 'payment'; bill?: string; customer?: string }
@@ -37,7 +37,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [chequeTab, setChequeTab] = useState<ChequeTab>('Received')
   const [form, setForm] = useState<OpenForm>(null)
   const store = useStore()
-  const find = (id?: string) => store.ledger.customers.find((customer) => customer.id === id)
+  const find = (id?: string) => store.customers.find((customer) => customer.id === id)
 
   const value = useMemo<Workspace>(() => ({
     billFilter, setBillFilter, billSearch, setBillSearch, chequeTab, setChequeTab,

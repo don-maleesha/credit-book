@@ -41,7 +41,8 @@ export type Payment = {
   company: string
   method: 'Cash' | 'Cheque'
   amount: number
-  alloc: { bill: string; amount: number }[]
+  /** no is the bill's printed number, sent with lists so they can name the bills without loading them. */
+  alloc: { bill: string; amount: number; no?: string }[]
   cheque?: Cheque
   /** FR-35: reversed by the owner. The payment stays visible, struck through, and no longer counts. */
   reversed?: { reason: string; on: string }
@@ -58,9 +59,21 @@ export type BillRecord = {
   due: string
   amount: number
   cancelled?: { reason: string; on: string }
+  /** FR-16, BR-6: owner corrections, oldest first. */
+  corrections?: Correction[]
 }
 
+/** The fields the owner can correct on a bill (FR-17). days is the credit period. */
+export type BillFields = { no: string; date: string; amount: number; days: number }
+export type Correction = { on: string; reason: string; before: BillFields; after: BillFields }
+
+/** FR-33: reduces one bill for returns or discounts. Cancelled with a reason, never deleted (BR-6). */
+export type CreditNote = { id: string; bill: string; amount: number; reason: string; date: string; cancelled?: { reason: string; on: string } }
+
 export type BillStatus = 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled'
+/** Tabs of the bill list and the cheque list. */
+export type BillFilter = 'All' | BillStatus
+export type ChequeTab = ChequeStatus | 'All'
 
 export type Bill = BillRecord & {
   paid: number
@@ -68,12 +81,15 @@ export type Bill = BillRecord & {
   clearing: number
   bounced: boolean
   pays: { p: Payment; amount: number }[]
+  /** Active credit notes (BR-1). */
+  credited: number
+  notes: CreditNote[]
   balance: number
   late: number
   status: BillStatus
 }
 
-export type Ledger = { customers: Customer[]; bills: Bill[]; payments: Payment[] }
+export type Ledger = { customers: Customer[]; bills: Bill[]; payments: Payment[]; creditNotes: CreditNote[] }
 
 export function addDays(isoDate: string, days: number) {
   const date = new Date(isoDate + 'T00:00:00Z')
@@ -87,9 +103,9 @@ export function daysBetween(a: string, b: string) {
 }
 
 /** Derives paid, balance, lateness and status for every bill (prototype compute()). */
-export function compute(customers: Customer[], records: BillRecord[], payments: Payment[], today: string): Ledger {
+export function compute(customers: Customer[], records: BillRecord[], payments: Payment[], today: string, creditNotes: CreditNote[] = []): Ledger {
   const bills: Bill[] = records.map((record) => ({
-    ...record, paid: 0, cleared: 0, clearing: 0, bounced: false, pays: [], balance: 0, late: 0, status: 'Pending',
+    ...record, paid: 0, cleared: 0, clearing: 0, bounced: false, pays: [], credited: 0, notes: [], balance: 0, late: 0, status: 'Pending',
   }))
   const byRef = new Map(bills.map((bill) => [bill.ref, bill]))
   for (const payment of payments) {
@@ -105,15 +121,22 @@ export function compute(customers: Customer[], records: BillRecord[], payments: 
       else bill.clearing += allocation.amount
     }
   }
+  for (const note of creditNotes) {
+    const bill = byRef.get(note.bill)
+    if (!bill) continue
+    bill.notes.push(note)
+    if (!note.cancelled) bill.credited += note.amount
+  }
   for (const bill of bills) {
-    bill.balance = bill.cancelled ? 0 : Math.max(0, bill.amount - bill.paid)
+    // BR-1: amount less active allocations less active credit notes.
+    bill.balance = bill.cancelled ? 0 : Math.max(0, bill.amount - bill.paid - bill.credited)
     bill.late = daysBetween(today, bill.due)
     bill.status = bill.cancelled ? 'Cancelled'
       : bill.balance <= 0 ? 'Paid'
       : bill.late > 0 ? 'Overdue'
-      : bill.paid > 0 ? 'Partly paid' : 'Pending'
+      : bill.paid + bill.credited > 0 ? 'Partly paid' : 'Pending'
   }
-  return { customers, bills, payments }
+  return { customers, bills, payments, creditNotes }
 }
 
 export const inCompany = (company: string) => (item: { company: string }) => !company || item.company === company

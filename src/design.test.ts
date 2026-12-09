@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { statusTone } from './components/ui'
-import { formatDate, formatMoney, formatShortDate } from './format'
+import { formatDate, formatMoney, formatShortDate } from './domain/format'
 import { companyStorageKey, readStoredCompany, writeStoredCompany } from './shell/company'
 
 describe('display formats (UX-11)', () => {

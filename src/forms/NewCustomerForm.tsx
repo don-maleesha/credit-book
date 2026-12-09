@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router'
 import { Modal, parseRupees, Req, rupeesInput } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
-import type { Customer } from '../model'
+import type { Customer } from '../domain/model'
 import { useCompany } from '../shell/company'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 
 const t = en.newCustomer
 const blank = (value: string) => (value === '—' ? '' : value)
@@ -30,8 +31,8 @@ export function NewCustomerForm({ customer, onClose }: { customer?: Customer; on
   const [busy, setBusy] = useState(false)
 
   // FR-8: a company cannot be removed while the shop has open bills with it.
-  const locked = new Set(customer ? store.ledger.bills
-    .filter((bill) => bill.customer === customer.id && bill.status !== 'Cancelled' && bill.balance > 0).map((bill) => bill.company) : [])
+  const shopBills = useQuery(customer ? 'customer:' + customer.id : null, (queries) => queries.customer(customer!.id)).data?.bills ?? []
+  const locked = new Set(shopBills.filter((bill) => bill.status !== 'Cancelled' && bill.balance > 0).map((bill) => bill.company))
   const options = [...store.companies, ...(customer?.companies ?? []).filter((item) => !store.companies.includes(item))]
 
   async function save() {
@@ -40,7 +41,7 @@ export function NewCustomerForm({ customer, onClose }: { customer?: Customer; on
     if (!shop) return setMessage(t.noName)
     if (!place) return setMessage(t.noTown)
     if (!companies.length) return setMessage(options.length ? t.noCompany : t.noCompaniesYet)
-    if (store.ledger.customers.some((item) => item.id !== customer?.id
+    if (store.customers.some((item) => item.id !== customer?.id
       && item.name.toLowerCase() === shop.toLowerCase() && item.town.toLowerCase() === place.toLowerCase())) {
       return setMessage(t.duplicate)
     }

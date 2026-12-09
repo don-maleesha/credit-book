@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { creditWarnings, dueDate, type Customer } from './catalog'
-import { demoAllocations, demoBills, demoDate } from './demo'
+import { demoAllocations, demoBills, demoDate } from '../store/demo'
 import { summarize } from './ledger'
 
 const shop: Customer = {

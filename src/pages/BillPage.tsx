@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { DateText, Pill } from '../components/ui'
+import { DateText, Pill, Waiting } from '../components/ui'
+import { CancelCreditNoteForm, CorrectBillForm, CreditNoteForm, describeChanges } from '../forms/BillForms'
 import { CancelBillForm, ReversePaymentForm } from '../forms/ConfirmForms'
-import { formatDate, formatMoney } from '../format'
+import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import { useWorkspace } from '../shell/workspace'
-import type { Payment } from '../model'
+import { daysBetween, type CreditNote, type Payment } from '../domain/model'
 import { useStore } from '../store'
+import { useQuery } from '../store/query'
 import { ChequeActions } from './ChequeActions'
 import { NotFound } from './NotFound'
 
@@ -19,12 +21,19 @@ export function BillPage() {
   const workspace = useWorkspace()
   const [cancelling, setCancelling] = useState(false)
   const [reversing, setReversing] = useState<Payment | null>(null)
-  const bill = store.ledger.bills.find((item) => item.ref === ref)
-  const customer = bill && store.ledger.customers.find((item) => item.id === bill.customer)
+  const [open, setOpen] = useState<'correct' | 'note' | CreditNote | null>(null)
+  // NFR-1: just this bill, with every payment and credit note on it.
+  const result = useQuery('bill:' + ref, (queries) => queries.bill(ref))
+  if (result.data === undefined) return <section className="panel"><Waiting error={result.error} retry={result.retry} /></section>
+  const bill = result.data?.bills.find((item) => item.ref === ref)
+  const customer = bill && result.data?.customers.find((item) => item.id === bill.customer)
   if (!bill || !customer) return <NotFound />
 
   type Event = { d: string | null; text: string; note: string; tone: string }
-  const events: Event[] = [{ d: bill.date, text: t.issued(formatMoney(bill.amount)), note: t.issuedNote(bill.company, customer.days), tone: 'acc' }]
+  // The bill's own credit period (FR-13); the history shows the bill as first issued, before any correction.
+  const days = daysBetween(bill.due, bill.date)
+  const issued = bill.corrections?.[0]?.before ?? { no: bill.no, date: bill.date, amount: bill.amount, days }
+  const events: Event[] = [{ d: issued.date, text: t.issued(formatMoney(issued.amount)), note: t.issuedNote(bill.company, issued.days), tone: 'acc' }]
   for (const { p, amount } of bill.pays) {
     if (!p.cheque) { events.push({ d: p.date, text: t.cashReceived(formatMoney(amount)), note: t.receipt(p.id), tone: 'ok' }); continue }
     const cheque = p.cheque
@@ -35,6 +44,13 @@ export function BillPage() {
   }
   for (const { p, amount } of bill.pays) {
     if (p.reversed) events.push({ d: p.reversed.on, text: t.paymentReversed(formatMoney(amount)), note: t.reversedNote(p.id, p.reversed.reason), tone: 'bad' })
+  }
+  for (const item of bill.corrections ?? []) {
+    events.push({ d: item.on, text: t.corrected, note: t.correctedNote(describeChanges(item.before, item.after), item.reason), tone: 'acc' })
+  }
+  for (const note of bill.notes) {
+    events.push({ d: note.date, text: t.creditNoteLine(formatMoney(note.amount)), note: t.creditNoteNote(note.id, note.reason), tone: 'ok' })
+    if (note.cancelled) events.push({ d: note.cancelled.on, text: t.creditNoteCancelled(note.id), note: note.cancelled.reason, tone: 'bad' })
   }
   if (bill.balance > 0 && bill.late > 0) events.push({ d: bill.due, text: t.duePassed, note: t.daysAgo(bill.late), tone: 'bad' })
   if (bill.cancelled) events.push({ d: bill.cancelled.on, text: t.cancelled, note: bill.cancelled.reason, tone: 'bad' })
@@ -47,8 +63,11 @@ export function BillPage() {
         <span className="tag" style={{ fontFamily: 'var(--font-body)', fontWeight: 500, letterSpacing: 0 }}>{bill.ref}</span></h1>
         <p><Link to={`/customers/${encodeURIComponent(customer.id)}`}>{customer.name}</Link>, {customer.town} · {bill.company}</p></div>
       <span className="btn-row">
-        {store.can.cancelBill && store.user.isOwner && bill.status !== 'Cancelled' &&
-          <button type="button" className="btn danger" onClick={() => setCancelling(true)}>{t.cancel}</button>}
+        {store.can.cancelBill && store.user.isOwner && bill.status !== 'Cancelled' && <>
+          <button type="button" className="btn danger" onClick={() => setCancelling(true)}>{t.cancel}</button>
+          <button type="button" className="btn" onClick={() => setOpen('correct')}>{t.correct}</button>
+        </>}
+        {bill.balance > 0 && <button type="button" className="btn" onClick={() => setOpen('note')}>{t.addCreditNote}</button>}
         {bill.balance > 0 && <button type="button" className="btn primary" onClick={() => workspace.openPayment({ bill: bill.ref })}>{en.common.recordPayment}</button>}
       </span>
     </div>
@@ -57,6 +76,7 @@ export function BillPage() {
         <div className="sum">
           <div><div className="k">{t.billAmount}</div><div className="v">{formatMoney(bill.amount)}</div></div>
           <div><div className="k">{t.received}</div><div className="v" style={{ color: 'var(--ok)' }}>{formatMoney(bill.paid)}</div></div>
+          {bill.credited > 0 && <div><div className="k">{t.credited}</div><div className="v">{formatMoney(bill.credited)}</div></div>}
           <div><div className="k">{t.balance}</div><div className="v" style={{ color: bill.balance ? 'var(--bad)' : 'var(--fg)' }}>{formatMoney(bill.balance)}</div></div>
         </div>
         <div className="prog" role="img" aria-label={t.progress}>
@@ -69,7 +89,7 @@ export function BillPage() {
         </div>
         <dl className="meta" style={{ margin: '20px 0 0' }}>
           <div><dt>{t.billDate}</dt><dd>{formatDate(bill.date)}</dd></div><div><dt>{t.dueDate}</dt><dd>{formatDate(bill.due)}</dd></div>
-          <div><dt>{t.creditPeriod}</dt><dd>{t.days(customer.days)}</dd></div><div><dt>{t.route}</dt><dd>{customer.route}</dd></div>
+          <div><dt>{t.creditPeriod}</dt><dd>{t.days(days)}</dd></div><div><dt>{t.route}</dt><dd>{customer.route}</dd></div>
           <div><dt>{t.owner}</dt><dd>{customer.owner}</dd></div><div><dt>{t.phone}</dt><dd>{customer.phone}</dd></div>
         </dl>
       </div></section>
@@ -96,6 +116,23 @@ export function BillPage() {
         </tr>)}</tbody>
       </table></div> : <div className="empty">{t.nothingYet}</div>}
     </section>
+    {bill.notes.length > 0 && <section className="panel" style={{ marginTop: 16 }}><div className="panel-h"><h2>{t.creditNotes}</h2></div>
+      <div className="tbl-wrap"><table>
+        <thead><tr><th>{t.noteColumns.date}</th><th>{t.noteColumns.reference}</th><th>{t.noteColumns.reason}</th><th className="r">{t.noteColumns.amount}</th><th>{t.noteColumns.status}</th><th /></tr></thead>
+        <tbody>{bill.notes.map((note) => <tr key={note.id} className={note.cancelled ? 'struck' : undefined}>
+          <td><DateText value={note.date} /></td>
+          <td className="mono">{note.id}</td>
+          <td className="wrap">{note.reason}</td>
+          <td className="r mono">{formatMoney(note.amount)}</td>
+          <td>{note.cancelled ? <span className="tag bad">{t.noteCancelledTag(note.cancelled.reason)}</span> : <span className="tag ok">{t.noteActive}</span>}</td>
+          <td className="r">{store.user.isOwner && !note.cancelled &&
+            <button type="button" className="btn sm danger" aria-label={t.cancelNoteLabel(note.id)} onClick={() => setOpen(note)}>{t.cancelNote}</button>}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
+    {open === 'correct' && <CorrectBillForm bill={bill} onClose={() => setOpen(null)} />}
+    {open === 'note' && <CreditNoteForm bill={bill} onClose={() => setOpen(null)} />}
+    {open && typeof open === 'object' && <CancelCreditNoteForm note={open} bill={bill} onClose={() => setOpen(null)} />}
     {reversing && <ReversePaymentForm payment={reversing} onClose={() => setReversing(null)} />}
     {cancelling && <CancelBillForm bill={bill} shop={customer.name} onClose={() => setCancelling(false)} />}
   </>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseAmount, previewCashPayment } from './cash'
-import { demoAllocations, demoBills, demoDate } from './demo'
+import { demoAllocations, demoBills, demoDate } from '../store/demo'
 import { summarize } from './ledger'
 
 const { rows } = summarize(demoBills, demoAllocations, demoDate, 'Raigam')

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
-import { formatMoney } from '../format'
+import { formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
-import type { Bill, ChequeStatus, Payment } from '../model'
+import type { Bill, ChequeStatus, Payment } from '../domain/model'
 import { useStore } from '../store'
 
 /** UX-9: mark bounced asks first, with a plain summary and a reason (design spec 7.6). */
@@ -15,7 +15,7 @@ export function BounceForm({ payment, onClose }: { payment: Payment; onClose: ()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const cheque = payment.cheque!
-  const numbers = payment.alloc.map((item) => store.ledger.bills.find((bill) => bill.ref === item.bill)?.no ?? item.bill)
+  const numbers = payment.alloc.map((item) => item.no ?? item.bill)
 
   async function save() {
     setBusy(true)
@@ -41,11 +41,14 @@ export function CancelBillForm({ bill, shop, onClose }: { bill: Bill; shop: stri
   const store = useStore()
   const toast = useToast()
   const t = en.bill
+  // FR-17: payments must be reversed and credit notes cancelled first.
+  const blocked = bill.paid ? t.reverseFirst : bill.credited ? t.cancelNotesFirst : ''
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(blocked)
 
   async function save() {
+    if (blocked) return setMessage(blocked)
     if (!reason.trim()) return setMessage(t.cancelReasonMissing)
     setBusy(true)
     try {
@@ -103,8 +106,8 @@ export function ReversePaymentForm({ payment, onClose }: { payment: Payment; onC
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const shop = store.ledger.customers.find((customer) => customer.id === payment.customer)?.name ?? ''
-  const numbers = payment.alloc.map((item) => store.ledger.bills.find((bill) => bill.ref === item.bill)?.no ?? item.bill)
+  const shop = store.customers.find((customer) => customer.id === payment.customer)?.name ?? ''
+  const numbers = payment.alloc.map((item) => item.no ?? item.bill)
 
   async function save() {
     if (!reason.trim()) return setMessage(t.noReason)
