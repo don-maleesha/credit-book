@@ -7,28 +7,29 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const client = url && key ? createClient(url, key) : null
 export const incompleteConfig = Boolean(url) !== Boolean(key)
 
-export type Snapshot = { bills: Bill[]; allocations: Allocation[] }
+/** One payment as the dashboard sends it (migration 202612090001). */
+export type ServerPayment = {
+  reference: string
+  customerId: number | null
+  company: string | null
+  method: 'cash' | 'cheque'
+  amount: number
+  receivedOn: string | null
+  state: Allocation['state']
+  reversed: { on: string; reason: string } | null
+  cheque: {
+    no: string; bank: string; branch: string | null; date: string
+    depositedOn: string | null; clearedOn: string | null; bouncedOn: string | null; bounceReason: string | null; redepositOf: string | null
+  } | null
+  allocations: { bill: string; amount: number }[]
+}
+
+export type Snapshot = { bills: Bill[]; allocations: Allocation[]; payments?: ServerPayment[] }
 
 export async function loadDashboard(): Promise<Snapshot> {
   if (!client) throw new Error('Supabase is not configured.')
   const { data, error } = await client.rpc('credit_book_dashboard')
   if (error) throw error
-  return data
-}
-
-export async function saveCashPayment(payment: import('./cash').CashPayment): Promise<string> {
-  if (!client) throw new Error('Supabase is not configured.')
-  const { data, error } = await client.rpc('record_cash_payment', {
-    request_key: payment.requestKey,
-    shop_name: payment.shop,
-    company_name: payment.company,
-    bill_references: payment.billReferences,
-    amount_minor: payment.amount,
-    payment_date: payment.receivedOn,
-  })
-  if (error?.code === 'P0001') throw new Error('The selected balances changed. Close this form and reload the ledger.')
-  if (error?.code === '22023' || error?.code === '42501') throw new Error('Payment was rejected. Check the selected bills, date and staff access.')
-  if (error || typeof data !== 'string') throw new Error('Could not confirm the payment. Retry with the same details to avoid a duplicate.')
   return data
 }
 
@@ -125,4 +126,90 @@ export async function setCompanyActive(id: number, active: boolean) {
   if (!client) throw new Error('Supabase is not configured.')
   const { error } = await client.rpc('set_company_active', { company_id: id, active })
   if (error) throw companyError(error)
+}
+
+/** Turns a database error into a message for the form. Messages for 22023, 23505 and 55000 are written for people. */
+function friendly(error: { code?: string; message: string }, ownerOnly: string, fallback: string): Error {
+  if (error.code === '42501') return new Error(ownerOnly)
+  if (error.code === 'P0001') return new Error('The bills changed since this form opened. Close it and try again.')
+  if (error.code === '22023' || error.code === '23505' || error.code === '55000') return new Error(error.message + '.')
+  return new Error(fallback)
+}
+
+export type PaymentInput = {
+  requestKey: string; customerId: number; companyId: number; billReferences: string[]; amount: number; receivedOn: string
+  cheque?: { no: string; bankId: number; branch: string; date: string; redepositOf?: string }
+}
+
+/** FR-18 to FR-22, FR-34: cash or cheque. Anything not applied to the ticked bills is kept as shop credit. */
+export async function recordPayment(payment: PaymentInput): Promise<string> {
+  if (!client) throw new Error('Supabase is not configured.')
+  const cheque = payment.cheque
+  const { data, error } = await client.rpc('record_payment', {
+    request_key: payment.requestKey, customer_id: payment.customerId, company_id: payment.companyId,
+    bill_references: payment.billReferences, amount_minor: payment.amount, payment_date: payment.receivedOn,
+    method: cheque ? 'cheque' : 'cash', cheque_no: cheque?.no ?? null, bank_id: cheque?.bankId ?? null,
+    branch: cheque?.branch || null, cheque_date: cheque?.date ?? null, redeposit_of: cheque?.redepositOf ?? null,
+  })
+  if (error) throw friendly(error, 'Your account cannot record payments.', 'Could not confirm the payment. Retry with the same details to avoid a duplicate.')
+  return data
+}
+
+/** FR-34. Returns the amount applied. */
+export async function applyShopCredit(customerId: number, companyId: number): Promise<number> {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { data, error } = await client.rpc('apply_shop_credit', { customer_id: customerId, company_id: companyId })
+  if (error) throw friendly(error, 'Your account cannot apply shop credit.', 'Could not apply the credit. Check your connection and try again.')
+  return data
+}
+
+/** FR-35, owner only. */
+export async function reversePayment(reference: string, reason: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('reverse_payment', { payment_reference: reference, reason })
+  if (error) throw friendly(error, 'Only the owner can reverse a payment.', 'Could not reverse the payment. Check your connection and try again.')
+}
+
+/** FR-25, FR-26: deposited, cleared or bounced (with a reason). */
+export async function setChequeStatus(reference: string, to: 'deposited' | 'cleared' | 'bounced', reason?: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('set_cheque_status', { payment_reference: reference, to_state: to, reason: reason ?? null })
+  if (error) throw friendly(error, 'Your account cannot change cheques.', 'Could not save the cheque status. Check your connection and try again.')
+}
+
+/** FR-37, owner only. */
+export async function undoChequeStatus(reference: string, reason: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('undo_cheque_status', { payment_reference: reference, reason })
+  if (error) throw friendly(error, 'Only the owner can undo a cheque status.', 'Could not undo the cheque status. Check your connection and try again.')
+}
+
+/** Settings > Banks, owner only. */
+export type BankSetting = { id: number; name: string; active: boolean; cheques: number }
+const bankOwnerOnly = 'Only the owner can manage banks.'
+const bankFailed = 'Could not save the bank. Check your connection and try again.'
+
+export async function loadBanks(): Promise<BankSetting[]> {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { data, error } = await client.rpc('credit_book_banks')
+  if (error) throw friendly(error, bankOwnerOnly, 'Could not load the banks.')
+  return data
+}
+
+export async function addBank(name: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('add_bank', { name })
+  if (error) throw friendly(error, bankOwnerOnly, bankFailed)
+}
+
+export async function updateBank(id: number, name: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('update_bank', { bank_id: id, name })
+  if (error) throw friendly(error, bankOwnerOnly, bankFailed)
+}
+
+export async function setBankActive(id: number, active: boolean) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('set_bank_active', { bank_id: id, active })
+  if (error) throw friendly(error, bankOwnerOnly, bankFailed)
 }

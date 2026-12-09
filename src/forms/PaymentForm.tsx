@@ -3,9 +3,9 @@ import { Blacklisted, Modal, parseRupees, Req, rupeesInput } from '../components
 import { useToast } from '../components/Toast'
 import { formatMoney, formatShortDate } from '../format'
 import { en } from '../i18n/en'
-import { allocate, chequeWarnings, dealsWith, normalizeChequeNumber } from '../model'
+import { allocate, chequeWarnings, dealsWith, earlierCheque, normalizeChequeNumber, shopCredit } from '../model'
 import { useCompany } from '../shell/company'
-import { useStore } from '../store'
+import { useStore, type NewPayment } from '../store'
 
 const t = en.payment
 
@@ -39,7 +39,9 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
   const [date, setDate] = useState(store.today)
   const [chequeNo, setChequeNo] = useState('')
   const [bank, setBank] = useState(store.banks[0] ?? '')
+  const [branch, setBranch] = useState('')
   const [chequeDate, setChequeDate] = useState(store.today)
+  const [redeposit, setRedeposit] = useState(false)
   const [message, setMessage] = useState<{ text: string; tone?: 'warn' }>({ text: '' })
   const [accepted, setAccepted] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,6 +49,11 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
   const customer = customers.find((item) => item.id === customerId)
   const cents = parseRupees(amount)
   const { plan, left } = allocate(openBills, ticked, cents)
+  const credit = shopCredit(store.ledger.payments, customerId, company)
+  // BR-7: show the earlier payment with the same cheque; a returned one can be presented again.
+  const typedNo = method === 'Cheque' ? normalizeChequeNumber(chequeNo, store.chequeLength) : null
+  const earlier = typedNo && bank ? earlierCheque(store.ledger.payments, typedNo, bank) : undefined
+  const canRedeposit = earlier?.cheque?.status === 'Bounced' && earlier.customer === customerId
 
   function changeParty(nextCustomer: string, nextCompany: string) {
     const own = customers.find((item) => item.id === nextCustomer)?.companies ?? []
@@ -67,16 +74,20 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
   async function save() {
     if (cents <= 0) return setMessage({ text: t.noAmount })
     if (!plan.length) return setMessage({ text: t.noTick })
-    let cheque: { no: string; bank: string; date: string } | undefined
+    let cheque: NonNullable<NewPayment['cheque']> | undefined
     if (method === 'Cheque') {
-      const no = normalizeChequeNumber(chequeNo)
-      if (!no) return setMessage({ text: t.badCheque })
-      cheque = { no, bank, date: chequeDate || store.today }
-      const warnings = chequeWarnings(store.ledger.payments, no, bank, cheque.date, store.today)
-      const key = warnings.join() + no + cheque.date
+      const no = normalizeChequeNumber(chequeNo, store.chequeLength)
+      if (!no) return setMessage({ text: t.badCheque(store.chequeLength) })
+      if (!bank) return setMessage({ text: store.banks.length ? t.noBank : t.noBanks })
+      const redepositOf = canRedeposit && redeposit ? earlier!.id : undefined
+      cheque = { no, bank, branch: branch.trim(), date: chequeDate || store.today, redepositOf }
+      // Saying it is the returned cheque presented again answers the duplicate warning.
+      const warnings = chequeWarnings(store.ledger.payments, no, bank, cheque.date, store.today).filter((warning) => !(warning === 'duplicate' && redepositOf))
+      const key = warnings.join() + no + bank + cheque.date
       if (warnings.length && accepted !== key) {
         setAccepted(key)
-        return setMessage({ text: `${warnings.map((warning) => t.warnings[warning]).join(' ')} ${t.acceptWarning}`, tone: 'warn' })
+        const texts = warnings.map((warning) => warning === 'duplicate' && earlier?.cheque ? `${t.warnings.duplicate} ${t.earlier(earlier.id, en.cheques.tabs[earlier.cheque.status])}` : t.warnings[warning])
+        return setMessage({ text: `${texts.join(' ')} ${t.acceptWarning}`, tone: 'warn' })
       }
     }
     setBusy(true)
@@ -84,7 +95,7 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
       await store.recordPayment({ requestKey, customer: customerId, company, method, amount: cents, date: date || store.today, alloc: plan, cheque })
       onClose()
       const numbers = plan.map((item) => bills.find((bill) => bill.ref === item.bill)?.no ?? item.bill)
-      toast(t.saved(method, formatMoney(plan.reduce((total, item) => total + item.amount, 0)), numbers))
+      toast(t.saved(method, formatMoney(cents), numbers) + (left > 0 ? t.savedCredit(formatMoney(left)) : ''))
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : en.forms.failed })
       setBusy(false)
@@ -119,13 +130,22 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
     </div>
     {method === 'Cheque' && <div className="frow">
       <div className="field"><label htmlFor="pChq">{t.chequeNo} <Req /></label>
-        <input id="pChq" aria-required="true" inputMode="numeric" maxLength={7} placeholder={t.chequePlaceholder} value={chequeNo} onChange={(event) => setChequeNo(event.target.value)} /></div>
+        <input id="pChq" aria-required="true" inputMode="numeric" maxLength={store.chequeLength + 3} autoComplete="off"
+          placeholder={store.chequeLength === 6 ? t.chequePlaceholder : t.chequePlaceholderDigits(store.chequeLength)} value={chequeNo} onChange={(event) => setChequeNo(event.target.value)} /></div>
       <div className="field"><label htmlFor="pBank">{t.bank} <Req /></label>
-        <select id="pBank" aria-required="true" value={bank} onChange={(event) => setBank(event.target.value)}>{store.banks.map((name) => <option key={name}>{name}</option>)}</select></div>
+        {store.banks.length
+          ? <select id="pBank" aria-required="true" value={bank} onChange={(event) => setBank(event.target.value)}>{store.banks.map((name) => <option key={name}>{name}</option>)}</select>
+          : <span className="tag warn" id="pBank">{t.noBanks}</span>}</div>
+      <div className="field"><label htmlFor="pBranch">{t.branch}</label>
+        <input id="pBranch" autoComplete="off" value={branch} onChange={(event) => setBranch(event.target.value)} /></div>
       <div className="field"><label htmlFor="pChqDate">{t.chequeDate} <Req /></label>
         <input id="pChqDate" aria-required="true" type="date" value={chequeDate} onChange={(event) => setChequeDate(event.target.value)} /></div>
-      <div className="field" style={{ justifyContent: 'flex-end' }}><span className="tag">{t.chequeHelp}</span></div>
     </div>}
+    {method === 'Cheque' && <span className="tag">{t.chequeHelp}</span>}
+    {method === 'Cheque' && earlier?.cheque && (canRedeposit
+      ? <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={redeposit} onChange={(event) => setRedeposit(event.target.checked)} /> {t.redeposit(earlier.id)}</label>
+      : <span className="tag warn">{t.earlier(earlier.id, en.cheques.tabs[earlier.cheque.status])}</span>)}
+    {credit > 0 && <span className="tag">{t.creditNow(formatMoney(credit), company)}</span>}
     <div className="alloc"><div className="alloc-h"><span>{t.apply}</span>
       <span className={left > 0 ? 'warn' : 'ok'}>{left > 0 ? t.notApplied(formatMoney(left)) : t.fully}</span></div>
       {openBills.length ? openBills.map((bill) => {

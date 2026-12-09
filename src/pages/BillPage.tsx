@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { DateText, Pill } from '../components/ui'
-import { CancelBillForm } from '../forms/ConfirmForms'
+import { CancelBillForm, ReversePaymentForm } from '../forms/ConfirmForms'
 import { formatDate, formatMoney } from '../format'
 import { en } from '../i18n/en'
 import { useWorkspace } from '../shell/workspace'
+import type { Payment } from '../model'
 import { useStore } from '../store'
 import { ChequeActions } from './ChequeActions'
 import { NotFound } from './NotFound'
@@ -17,6 +18,7 @@ export function BillPage() {
   const store = useStore()
   const workspace = useWorkspace()
   const [cancelling, setCancelling] = useState(false)
+  const [reversing, setReversing] = useState<Payment | null>(null)
   const bill = store.ledger.bills.find((item) => item.ref === ref)
   const customer = bill && store.ledger.customers.find((item) => item.id === bill.customer)
   if (!bill || !customer) return <NotFound />
@@ -30,6 +32,9 @@ export function BillPage() {
     if (cheque.deposited) events.push({ d: cheque.deposited, text: t.chequeDeposited, note: t.chequeNo(cheque.no), tone: 'warn' })
     if (cheque.cleared) events.push({ d: cheque.cleared, text: t.chequeCleared, note: t.chequeNo(cheque.no), tone: 'ok' })
     if (cheque.status === 'Bounced') events.push({ d: cheque.bounced ?? null, text: t.chequeBounced(formatMoney(amount)), note: cheque.reason ?? '', tone: 'bad' })
+  }
+  for (const { p, amount } of bill.pays) {
+    if (p.reversed) events.push({ d: p.reversed.on, text: t.paymentReversed(formatMoney(amount)), note: t.reversedNote(p.id, p.reversed.reason), tone: 'bad' })
   }
   if (bill.balance > 0 && bill.late > 0) events.push({ d: bill.due, text: t.duePassed, note: t.daysAgo(bill.late), tone: 'bad' })
   if (bill.cancelled) events.push({ d: bill.cancelled.on, text: t.cancelled, note: bill.cancelled.reason, tone: 'bad' })
@@ -76,16 +81,22 @@ export function BillPage() {
     <section className="panel"><div className="panel-h"><h2>{t.payments}</h2></div>
       {bill.pays.length ? <div className="tbl-wrap"><table>
         <thead><tr><th>{t.columns.on}</th><th>{t.columns.method}</th><th>{t.columns.reference}</th><th className="r">{t.columns.amount}</th><th>{t.columns.status}</th><th /></tr></thead>
-        <tbody>{bill.pays.map(({ p, amount }, index) => <tr key={p.id + index}>
+        <tbody>{bill.pays.map(({ p, amount }, index) => <tr key={p.id + index} className={p.reversed ? 'struck' : undefined}>
           <td><DateText value={p.date} /></td>
           <td>{p.method === 'Cash' ? en.payment.cash : en.payment.cheque}</td>
-          <td>{p.cheque ? <>{p.cheque.bank} · {t.chequeNo(p.cheque.no)}<span className="sub">{t.chequeDate(formatDate(p.cheque.date))}</span></> : t.receipt(p.id)}</td>
+          <td>{p.cheque ? <>{p.cheque.bank} · {t.chequeNo(p.cheque.no)}<span className="sub">{t.chequeDate(formatDate(p.cheque.date))} · {t.receipt(p.id)}</span></> : t.receipt(p.id)}</td>
           <td className="r mono">{formatMoney(amount)}</td>
-          <td>{p.cheque ? <Pill status={p.cheque.status} /> : <span className="tag">{t.cash}</span>}</td>
-          <td className="r"><ChequeActions payment={p} /></td>
+          <td>{p.reversed ? <span className="tag bad" title={p.reversed.reason}>{en.reverse.tag(p.reversed.reason)}</span>
+            : p.cheque ? <Pill status={p.cheque.status} /> : <span className="tag">{t.cash}</span>}</td>
+          <td className="r"><span className="btn-row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+            <ChequeActions payment={p} />
+            {store.user.isOwner && !p.reversed && p.cheque?.status !== 'Bounced' &&
+              <button type="button" className="btn sm danger" aria-label={en.reverse.label(p.id)} onClick={() => setReversing(p)}>{en.reverse.action}</button>}
+          </span></td>
         </tr>)}</tbody>
       </table></div> : <div className="empty">{t.nothingYet}</div>}
     </section>
+    {reversing && <ReversePaymentForm payment={reversing} onClose={() => setReversing(null)} />}
     {cancelling && <CancelBillForm bill={bill} shop={customer.name} onClose={() => setCancelling(false)} />}
   </>
 }

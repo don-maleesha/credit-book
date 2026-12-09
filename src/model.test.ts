@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { demoCustomers, demoLedger, demoToday } from './demoData'
-import { ageBuckets, allocate, chequeWarnings, compute, normalizeChequeNumber, sumBalance } from './model'
+import { ageBuckets, allocate, chequeWarnings, compute, earlierCheque, normalizeChequeNumber, shopCredit, sumBalance, type Payment } from './model'
 
 const customers = demoCustomers()
 const { bills, payments } = demoLedger(customers)
@@ -35,6 +35,28 @@ describe('payments and cheques', () => {
     expect(normalizeChequeNumber('12345')).toBeNull()
     expect(normalizeChequeNumber('1234567')).toBeNull()
     expect(normalizeChequeNumber('12a456')).toBeNull()
+    // The length is a setting (BR-7).
+    expect(normalizeChequeNumber('1234567', 7)).toBe('1234567')
+    expect(normalizeChequeNumber('123456', 7)).toBeNull()
+  })
+
+  it('keeps what a payment does not apply as shop credit, and a reversed payment stops counting (FR-34, FR-35)', () => {
+    const bill = ledger.bills.find((item) => item.balance > 0 && !item.pays.length)!
+    const paid: Payment = { id: 'RC-000900', date: demoToday, customer: bill.customer, company: bill.company, method: 'Cash', amount: bill.balance + 5_000, alloc: [{ bill: bill.ref, amount: bill.balance }] }
+    const after = compute(customers, bills, [...payments, paid], demoToday)
+    expect(after.bills.find((item) => item.ref === bill.ref)).toMatchObject({ balance: 0, status: 'Paid' })
+    expect(shopCredit(after.payments, bill.customer, bill.company)).toBe(5_000)
+
+    const reversed = compute(customers, bills, [...payments, { ...paid, reversed: { reason: 'Wrong shop', on: demoToday } }], demoToday)
+    expect(reversed.bills.find((item) => item.ref === bill.ref)?.balance).toBe(bill.balance)
+    expect(shopCredit(reversed.payments, bill.customer, bill.company)).toBe(0)
+  })
+
+  it('finds the earlier payment with the same cheque, ignoring reversed ones (BR-7)', () => {
+    const bounced = ledger.payments.find((payment) => payment.cheque?.status === 'Bounced')!
+    expect(earlierCheque(ledger.payments, bounced.cheque!.no, bounced.cheque!.bank)?.id).toBe(bounced.id)
+    const reversed = ledger.payments.map((payment) => (payment.id === bounced.id ? { ...payment, reversed: { reason: 'Error', on: demoToday } } : payment))
+    expect(earlierCheque(reversed, bounced.cheque!.no, bounced.cheque!.bank)).toBeUndefined()
   })
 
   it('warns about duplicate, stale and far post-dated cheques (BR-7)', () => {

@@ -19,8 +19,9 @@ import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
 import { ledgerFromServer, nextReference, StoreProvider, useDemoStore, type Store } from './store'
 import {
-  addBill, addCompany, addCustomer, client, incompleteConfig, loadCatalog, loadCompanies, loadDashboard, saveCashPayment,
-  setBlacklist, setCompanyActive, setCompanyOrder, updateCompany, updateCustomer, type Snapshot,
+  addBank, addBill, addCompany, addCustomer, applyShopCredit, client, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
+  loadDashboard, recordPayment, reversePayment, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
+  undoChequeStatus, updateBank, updateCompany, updateCustomer, type Snapshot,
 } from './supabase'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
@@ -83,11 +84,14 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
     if (!snapshot) return null
     const { ledger, records } = ledgerFromServer(snapshot, snapshot.catalog, today)
     const companyId = (name: string) => snapshot.catalog.companies.find((company) => company.name === name)?.id ?? 0
-    const unavailable = async () => { throw new Error(en.payment.chequeUnavailable) }
+    const bankId = (name: string) => snapshot.catalog.banks?.find((bank) => bank.name === name)?.id ?? 0
+    const unavailable = async () => { throw new Error(en.bill.cancelUnavailable) }
+    const chequeState = { Deposited: 'deposited', Cleared: 'cleared', Bounced: 'bounced' } as const
     return {
       demo: false, today, distributor: '', user: { name: userName, isOwner: snapshot.catalog.isOwner },
-      companies: snapshot.catalog.companies.map((company) => company.name), banks: [], routes: [...new Set(snapshot.catalog.customers.map((customer) => customer.route).filter(Boolean))],
-      ledger, can: { cheques: false, cancelBill: false }, nextRef: nextReference(records),
+      companies: snapshot.catalog.companies.map((company) => company.name),
+      banks: (snapshot.catalog.banks ?? []).map((bank) => bank.name), chequeLength: snapshot.catalog.chequeNumberLength ?? 6, routes: [...new Set(snapshot.catalog.customers.map((customer) => customer.route).filter(Boolean))],
+      ledger, can: { cheques: true, cancelBill: false }, nextRef: nextReference(records),
       async addBill(input) {
         const reference = await addBill({ customerId: Number(input.customer), companyId: companyId(input.company), billNo: input.no, billDate: input.date, amount: input.amount, creditPeriod: input.days })
         await refresh()
@@ -109,12 +113,26 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
         await refresh()
       },
       async recordPayment(input) {
-        if (input.method !== 'Cash') return unavailable()
-        const shop = ledger.customers.find((customer) => customer.id === input.customer)?.name ?? ''
-        await saveCashPayment({ requestKey: input.requestKey, shop, company: input.company, billReferences: input.alloc.map((item) => item.bill), amount: input.amount, receivedOn: input.date })
+        const cheque = input.cheque
+        await recordPayment({
+          requestKey: input.requestKey, customerId: Number(input.customer), companyId: companyId(input.company),
+          billReferences: input.alloc.map((item) => item.bill), amount: input.amount, receivedOn: input.date,
+          cheque: cheque && { no: cheque.no, bankId: bankId(cheque.bank), branch: cheque.branch ?? '', date: cheque.date, redepositOf: cheque.redepositOf },
+        })
         await refresh()
       },
-      setCheque: unavailable,
+      async applyCredit(customer, company) {
+        const applied = await applyShopCredit(Number(customer), companyId(company))
+        await refresh()
+        return applied
+      },
+      async reversePayment(id, reason) { await reversePayment(id, reason); await refresh() },
+      async setCheque(id, to, reason) {
+        if (to === 'Received') throw new Error(en.cheques.notAllowed('Received', to))
+        await setChequeStatus(id, chequeState[to], reason)
+        await refresh()
+      },
+      async undoCheque(id, reason) { await undoChequeStatus(id, reason); await refresh() },
       cancelBill: unavailable,
       companyAdmin: {
         async list() {
@@ -125,6 +143,12 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
         async update(id, name, prefix) { await updateCompany(Number(id), name, prefix); await refresh() },
         async reorder(ids) { await setCompanyOrder(ids.map(Number)); await refresh() },
         async setActive(id, active) { await setCompanyActive(Number(id), active); await refresh() },
+      },
+      bankAdmin: {
+        async list() { return (await loadBanks()).map((bank) => ({ ...bank, id: String(bank.id) })) },
+        async add(name) { await addBank(name); await refresh() },
+        async update(id, name) { await updateBank(Number(id), name); await refresh() },
+        async setActive(id, active) { await setBankActive(Number(id), active); await refresh() },
       },
     }
   }, [snapshot, today, userName, refresh])

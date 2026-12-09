@@ -20,12 +20,15 @@ export function Dashboard() {
   const bills = ledger.bills.filter(scoped)
   const open = bills.filter((bill) => bill.balance > 0)
   const overdue = open.filter((bill) => bill.status === 'Overdue')
-  const cheques = ledger.payments.filter((payment) => payment.cheque && scoped(payment))
+  // Reversed payments no longer count (FR-35).
+  const payments = ledger.payments.filter((payment) => !payment.reversed && scoped(payment))
+  const cheques = payments.filter((payment) => payment.cheque)
   const ready = cheques.filter((payment) => payment.cheque!.status === 'Received' && payment.cheque!.date && daysBetween(payment.cheque!.date, today) <= 0)
-  const bounced = cheques.filter((payment) => payment.cheque!.status === 'Bounced')
+  // A returned cheque already presented again needs no more attention.
+  const bounced = cheques.filter((payment) => payment.cheque!.status === 'Bounced' && !cheques.some((other) => other.cheque!.redepositOf === payment.id))
   const month = Number(today.slice(5, 7)) - 1
   const monthKey = today.slice(0, 7)
-  const collected = ledger.payments.filter(scoped).reduce((total, payment) => {
+  const collected = payments.reduce((total, payment) => {
     const day = payment.cheque ? (payment.cheque.status === 'Cleared' ? payment.cheque.cleared : null) : payment.date
     return day?.startsWith(monthKey) ? total + payment.amount : total
   }, 0)

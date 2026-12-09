@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { Blacklisted, CoChips, DateText } from '../components/ui'
+import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../format'
 import { en } from '../i18n/en'
-import { ageBuckets, customerStats, inCompany, limitUsed } from '../model'
+import { ageBuckets, customerStats, inCompany, limitUsed, shopCredit } from '../model'
 import { useCompany } from '../shell/company'
 import { useWorkspace } from '../shell/workspace'
 import { useStore } from '../store'
@@ -17,6 +18,8 @@ export function CustomerPage() {
   const store = useStore()
   const { company } = useCompany()
   const workspace = useWorkspace()
+  const toast = useToast()
+  const [applying, setApplying] = useState('')
   const customer = store.ledger.customers.find((item) => item.id === id)
   if (!customer) return <NotFound />
 
@@ -27,30 +30,47 @@ export function CustomerPage() {
     return bill?.no ?? ref
   }
 
-  type Row = { d: string | null; ref: ReactNode; desc: ReactNode; dr: number; cr: number; struck?: boolean; bal?: number }
+  // step orders lines on the same day: bills, then payments, then what follows them (cancelled, reversed, returned).
+  type Row = { d: string | null; step: 0 | 1 | 2; ref: ReactNode; desc: ReactNode; dr: number; cr: number; struck?: boolean; bal?: number }
   const rows: Row[] = []
   for (const bill of stats.bills) {
-    rows.push({ d: bill.date, ref: <Link to={`/bills/${encodeURIComponent(bill.ref)}`}>{bill.no}</Link>, desc: t.billLine(bill.company), dr: bill.amount, cr: 0, struck: Boolean(bill.cancelled) })
-    if (bill.cancelled) rows.push({ d: bill.cancelled.on, ref: bill.no, desc: <span className="tag">{t.cancelledLine(bill.cancelled.reason)}</span>, dr: 0, cr: bill.amount })
+    rows.push({ d: bill.date, step: 0, ref: <Link to={`/bills/${encodeURIComponent(bill.ref)}`}>{bill.no}</Link>, desc: t.billLine(bill.company), dr: bill.amount, cr: 0, struck: Boolean(bill.cancelled) })
+    if (bill.cancelled) rows.push({ d: bill.cancelled.on, step: 2, ref: bill.no, desc: <span className="tag">{t.cancelledLine(bill.cancelled.reason)}</span>, dr: 0, cr: bill.amount })
   }
   const payments = store.ledger.payments.filter((payment) => payment.customer === id && inCompany(company)(payment))
   for (const payment of payments) {
     const numbers = payment.alloc.map((item) => billLink(item.bill)).join(', ')
     const cheque = payment.cheque
     rows.push({
-      d: payment.date, ref: cheque ? t.chequeRef(cheque.no) : payment.id,
+      d: payment.date, step: 1, ref: cheque ? t.chequeRef(cheque.no) : payment.id,
       desc: <>{cheque ? t.chequeLine(cheque.bank, numbers) : t.cashLine(numbers)}
-        {cheque && cheque.status !== 'Cleared' && cheque.status !== 'Bounced' && <> <span className="tag warn">{t.notYetCleared}</span></>}</>,
-      dr: 0, cr: payment.amount,
+        {cheque && !payment.reversed && cheque.status !== 'Cleared' && cheque.status !== 'Bounced' && <> <span className="tag warn">{t.notYetCleared}</span></>}</>,
+      dr: 0, cr: payment.amount, struck: Boolean(payment.reversed),
     })
-    if (cheque?.status === 'Bounced') rows.push({ d: cheque.bounced ?? null, ref: t.chequeRef(cheque.no), desc: <span className="tag bad">{t.returned(cheque.reason ?? '')}</span>, dr: payment.amount, cr: 0 })
+    // FR-35: a reversal adds the amount back; the payment stays, struck through (BR-6).
+    if (payment.reversed && cheque?.status !== 'Bounced') rows.push({ d: payment.reversed.on, step: 2, ref: payment.id, desc: <span className="tag bad">{t.reversedLine(payment.reversed.reason)}</span>, dr: payment.amount, cr: 0 })
+    if (cheque?.status === 'Bounced') rows.push({ d: cheque.bounced ?? null, step: 2, ref: t.chequeRef(cheque.no), desc: <span className="tag bad">{t.returned(cheque.reason ?? '')}</span>, dr: payment.amount, cr: 0 })
   }
-  rows.sort((a, b) => ((a.d ?? '') < (b.d ?? '') ? -1 : (a.d ?? '') > (b.d ?? '') ? 1 : b.dr - a.dr))
+  rows.sort((a, b) => ((a.d ?? '') < (b.d ?? '') ? -1 : (a.d ?? '') > (b.d ?? '') ? 1 : a.step - b.step))
   let balance = 0
   for (const row of rows) { balance += row.dr - row.cr; row.bal = balance }
 
-  const uncleared = payments.filter((payment) => payment.cheque && (payment.cheque.status === 'Received' || payment.cheque.status === 'Deposited'))
+  const uncleared = payments.filter((payment) => payment.cheque && !payment.reversed && (payment.cheque.status === 'Received' || payment.cheque.status === 'Deposited'))
   const used = limitUsed(stats.all, customer.limit)
+  // FR-34: credit per company, offered against that company's open bills.
+  const credits = customer.companies.filter((name) => !company || name === company)
+    .map((name) => ({ name, amount: shopCredit(store.ledger.payments, customer.id, name), open: stats.bills.some((bill) => bill.company === name && bill.balance > 0) }))
+    .filter((item) => item.amount > 0)
+  async function applyCredit(name: string) {
+    setApplying(name)
+    try {
+      toast(t.creditApplied(formatMoney(await store.applyCredit(customer!.id, name))))
+    } catch (error) {
+      toast(error instanceof Error ? error.message : en.forms.failed)
+    } finally {
+      setApplying('')
+    }
+  }
 
   return <>
     <div className="crumb"><Link to="/customers">{en.nav.customers}</Link> / {customer.name}</div>
@@ -59,7 +79,11 @@ export function CustomerPage() {
         <p>{customer.town} · {customer.owner} · {customer.phone} · {customer.route}</p>
         <p style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><span className="tag">{t.dealsWith}</span> <CoChips names={customer.companies} />
           {customer.blacklist && <Blacklisted customer={customer} reason />}
-          {customer.blacklist?.on && <span className="tag">{t.blacklistedOn(formatDate(customer.blacklist.on))}</span>}</p></div>
+          {customer.blacklist?.on && <span className="tag">{t.blacklistedOn(formatDate(customer.blacklist.on))}</span>}</p>
+        {credits.map((item) => <p key={item.name} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="tag ok">{t.credit(formatMoney(item.amount), item.name)}</span>
+          {item.open && <button type="button" className="btn sm" disabled={applying === item.name} aria-label={t.applyCreditLabel(item.name)} onClick={() => applyCredit(item.name)}>{t.applyCredit}</button>}
+        </p>)}</div>
       <span className="btn-row">
         <button type="button" className="btn" onClick={() => workspace.openEditCustomer(customer.id)}>{t.edit}</button>
         {store.user.isOwner && <button type="button" className="btn" onClick={() => workspace.openBlacklist(customer.id)}>{customer.blacklist ? t.removeBlacklist : t.blacklist}</button>}

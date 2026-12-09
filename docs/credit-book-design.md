@@ -181,7 +181,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 **Left menu.** It is sticky, 16px from the top. From top to bottom:
 
 1. **Brand.** A 34px square with radius 9px in `--accent`, holding "CB" in white Manrope 800. Next to it, "Credit Book" in Manrope 1.05rem, with the distributor name and town below in 12px `--muted`.
-2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Ageing report. The owner also sees a sixth, **Settings** (companies now; users, banks and the audit log later). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
+2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Ageing report. The owner also sees a sixth, **Settings** (companies and banks now; users and the audit log later). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
    - Each item has an 18px line icon (stroke 1.8, `--muted`) and a text label.
    - Item padding is 9px × 10px with radius 8px. Below 760px the item is at least 44px tall.
    - Hover: `--surface-2` background.
