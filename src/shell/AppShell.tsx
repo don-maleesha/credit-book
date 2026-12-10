@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { Icon, type IconName } from '../components/Icon'
 import { useToast } from '../components/Toast'
 import { formatDate } from '../domain/format'
@@ -8,6 +8,7 @@ import { scopeSummary } from '../domain/queries'
 import { useStore } from '../store'
 import { useSummary } from '../store/query'
 import { useCompany } from './company'
+import { reportPaths } from '../pages/ReportBar'
 
 type MenuItem = { to: string; label: string; short?: string; icon: IconName }
 
@@ -25,6 +26,9 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   const store = useStore()
   const { company } = useCompany()
   const toast = useToast()
+  const { pathname } = useLocation()
+  // Reports is one menu item over several pages.
+  const onReports = reportPaths.some((path) => pathname.startsWith(path))
   const summary = useSummary().data
   const scoped = summary && scopeSummary(summary, company)
   const items = store.user.isOwner ? [...menu, { to: '/settings', label: en.nav.settings, icon: 'settings' as const }] : menu
@@ -34,7 +38,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   }
 
   const link = (item: MenuItem, tab: boolean) =>
-    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)}>
+    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => (isActive || (item.to === '/ageing' && onReports) ? 'on' : undefined)}>
       <Icon name={item.icon} />{tab && item.short ? item.short : item.label}
       {/* FR-39: on phones the tab bar is the menu, so it shows the counts too, on the icon. */}
       {counts[item.to] ? <span className="count" aria-label={en.nav.needAttention(counts[item.to])}>{tab && counts[item.to] > 99 ? '99+' : counts[item.to]}</span> : null}

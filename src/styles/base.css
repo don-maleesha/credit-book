@@ -290,11 +290,20 @@ td.zero{color:var(--muted)}
 .sign-in .brand{padding:0}
 .sign-in .error{color:var(--bad);margin:0;font-weight:500}
 
+/* Reports (FR-40 to FR-42): tabs under the one Reports menu item, and lines shown only on paper. */
+.report-tabs{margin-bottom:14px}
+.print-only{display:none}
+.print-note{margin:4px 0 0;font-size:.8rem;color:var(--muted)}
+
 @media print{
   body{background:#fff;padding:0}
-  .rail,.topbar,.tabbar,.btn,.toast{display:none!important}
+  .rail,.topbar,.tabbar,.btn,.toast,.no-print,.pager,.report-tabs{display:none!important}
+  .toolbar{display:none!important}
+  .print-only{display:block}
   .app{display:block;padding:0}
   .panel{box-shadow:none}
+  .tbl-wrap{overflow:visible}
+  tr{break-inside:avoid}
 }
 
 /* Shop search (FR-10): an input with a list of matching shops under it. */

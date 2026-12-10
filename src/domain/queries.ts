@@ -34,6 +34,19 @@ export type CustomerList = { total: number; rows: CustomerRow[] }
 export type AgeingRow = { customer: string; buckets: number[] }
 export type ChequeQuery = { company: string; tab: ChequeTab; offset: number; limit: number }
 export type ChequeList = { counts: Record<ChequeTab, number>; amount: number; rows: Payment[] }
+/** FR-43: payments received from one day to another. */
+export type CollectionsQuery = { company: string; from: string; to: string }
+/** Most rows a report lists; the totals always cover the whole range. */
+export const reportRows = 2000
+export type CollectionsReport = {
+  /** Payments that still stand (not reversed, cheque not returned), by company and method. */
+  totals: { company: string; method: 'Cash' | 'Cheque'; count: number; amount: number }[]
+  /** Every payment received in the range; rows holds the first reportRows of them, oldest first. */
+  count: number
+  rows: Payment[]
+}
+/** FR-42: cheques in hand whose date has come by upTo. */
+export type BankRunQuery = { company: string; upTo: string }
 
 export type Queries = {
   summary(): Promise<CompanySummary[]>
@@ -47,6 +60,8 @@ export type Queries = {
   cheques(query: ChequeQuery): Promise<ChequeList>
   /** BR-7: payments with this cheque number and bank. */
   chequeLookup(no: string, bank: string): Promise<Payment[]>
+  collections(query: CollectionsQuery): Promise<CollectionsReport>
+  bankRun(query: BankRunQuery): Promise<Payment[]>
 }
 
 const emptySummary = (company: string): CompanySummary => ({
@@ -197,6 +212,31 @@ export function ledgerQueries(ledger: Ledger, today: string): Queries {
 
     async chequeLookup(no, bank) {
       return payments.filter((payment) => payment.cheque?.no === no && payment.cheque.bank === bank).sort((a, b) => compare(a.id, b.id))
+    },
+
+    async collections(query) {
+      const base = payments.filter((payment) => payment.date && inCompany(query.company)(payment)
+        && (!query.from || payment.date >= query.from) && (!query.to || payment.date <= query.to))
+        .sort((a, b) => compare(a.date!, b.date!) || compare(a.id, b.id))
+      const totals = new Map<string, CollectionsReport['totals'][number]>()
+      for (const payment of base) {
+        if (payment.reversed || payment.cheque?.status === 'Bounced') continue
+        const key = payment.company + '|' + payment.method
+        const total = totals.get(key) ?? totals.set(key, { company: payment.company, method: payment.method, count: 0, amount: 0 }).get(key)!
+        total.count += 1
+        total.amount += payment.amount
+      }
+      return {
+        totals: [...totals.values()].sort((a, b) => compare(a.company, b.company) || compare(a.method, b.method)),
+        count: base.length,
+        rows: base.slice(0, reportRows),
+      }
+    },
+
+    async bankRun(query) {
+      return payments.filter((payment) => payment.cheque?.status === 'Received' && !payment.reversed && inCompany(query.company)(payment)
+        && payment.cheque.date && payment.cheque.date <= query.upTo)
+        .sort((a, b) => compare(a.cheque!.date, b.cheque!.date) || compare(a.cheque!.bank, b.cheque!.bank) || compare(a.id, b.id))
     },
   }
 }

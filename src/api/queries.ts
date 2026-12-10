@@ -1,5 +1,5 @@
 import type { Customer, Ledger } from '../domain/model'
-import type { CompanySummary, Queries } from '../domain/queries'
+import { reportRows, type CompanySummary, type Queries } from '../domain/queries'
 import { client } from './client'
 import type { ServerPayment, Snapshot } from './dashboard'
 import { billFromRow, ledgerFromSnapshot, paymentFromServer, type ServerBillRow } from './mapping'
@@ -59,6 +59,20 @@ export function serverQueries(call: Rpc, customers: Customer[], today: string): 
       }) as ServerChequeList
       const counts = { Received: 0, Deposited: 0, Cleared: 0, Bounced: 0, All: 0, ...data.counts }
       return { counts, amount: data.amount, rows: data.rows.map((payment) => paymentFromServer(payment)) }
+    },
+    async collections(query) {
+      const data = await call('credit_book_collections', {
+        company_name: query.company, date_from: query.from || null, date_to: query.to || null, row_limit: reportRows,
+      }) as { totals: { company: string; method: 'cash' | 'cheque'; count: number; amount: number }[]; count: number; rows: ServerPayment[] }
+      return {
+        totals: data.totals.map((total) => ({ ...total, method: total.method === 'cash' ? 'Cash' as const : 'Cheque' as const })),
+        count: data.count,
+        rows: data.rows.map((payment) => paymentFromServer(payment)),
+      }
+    },
+    async bankRun(query) {
+      const rows = await call('credit_book_bank_run', { company_name: query.company, up_to: query.upTo || null }) as ServerPayment[]
+      return rows.map((payment) => paymentFromServer(payment))
     },
     async chequeLookup(no, bank) {
       const rows = await call('credit_book_cheque_lookup', { cheque_no: no, bank_name: bank }) as ServerPayment[]
