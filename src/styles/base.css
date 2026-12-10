@@ -240,6 +240,8 @@ td.zero{color:var(--muted)}
   .tabbar a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;color:var(--muted);text-decoration:none;padding:4px 0;font-weight:500}
   .tabbar a svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .tabbar a.on{color:var(--accent)}
+  .tabbar a{position:relative}
+  .tabbar .count{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;padding:0 5px;border-radius:99px;background:var(--warn-soft);color:var(--warn);font-size:.68rem;font-weight:700;line-height:18px;text-align:center}
   .topbar .today{display:none}
   .mobile-brand{display:flex!important}
 }

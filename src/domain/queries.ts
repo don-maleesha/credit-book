@@ -77,10 +77,22 @@ const mostOverdue = (bills: Bill[]) => [...bills].sort((a, b) => b.late - a.late
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const contains = (value: string | undefined, needle: string) => (value ?? '').toLowerCase().includes(needle)
 
-/** The bill's printed numbers on each payment line, as the database sends them. */
+/**
+ * As the database sends payments: each payment line with its bill's printed number, and each
+ * returned cheque with the active payment that presented it again (the latest, if several).
+ */
 function numbered(payments: Payment[], bills: Bill[]) {
   const no = new Map(bills.map((bill) => [bill.ref, bill.no]))
-  return payments.map((payment) => ({ ...payment, alloc: payment.alloc.map((item) => ({ ...item, no: item.no ?? no.get(item.bill) ?? item.bill })) }))
+  const again = new Map<string, string>()
+  for (const payment of payments) {
+    const of = payment.cheque?.redepositOf
+    if (of && !payment.reversed && payment.id > (again.get(of) ?? '')) again.set(of, payment.id)
+  }
+  return payments.map((payment) => ({
+    ...payment,
+    alloc: payment.alloc.map((item) => ({ ...item, no: item.no ?? no.get(item.bill) ?? item.bill })),
+    ...(payment.cheque && again.has(payment.id) ? { cheque: { ...payment.cheque, redepositedAs: again.get(payment.id) } } : {}),
+  }))
 }
 
 /** The same answers as the database functions, worked out from a whole ledger. */
@@ -113,7 +125,7 @@ export function ledgerQueries(ledger: Ledger, today: string): Queries {
         if (cheque.status === 'Received' || cheque.status === 'Deposited') item.waiting += payment.amount
         if (cheque.status === 'Received' && cheque.date && daysBetween(cheque.date, today) <= 0) { item.ready += 1; item.readyAmount += payment.amount }
         // A returned cheque already presented again needs no more attention.
-        if (cheque.status === 'Bounced' && !active.some((other) => other.cheque?.redepositOf === payment.id)) { item.bounced += 1; item.bouncedAmount += payment.amount }
+        if (cheque.status === 'Bounced' && !cheque.redepositedAs) { item.bounced += 1; item.bouncedAmount += payment.amount }
       }
       return [...rows.values()].map((item) => ({ ...item, followUp: mostOverdue(item.followUp) }))
         .sort((a, b) => compare(a.company, b.company))

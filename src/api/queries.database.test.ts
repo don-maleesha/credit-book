@@ -28,6 +28,7 @@ let server: Queries
 let reference: Queries
 let refs: string[] = []
 let shops: Record<string, string> = {}
+let receipts = { returned: '', again: '' }
 
 async function as(user: string) {
   await db.exec('reset role')
@@ -114,7 +115,7 @@ describe('screen queries match the screen model (NFR-1)', () => {
     const returned = await pay({ customer: beta, company: 1, bills: [b1], amount: 40_000, cheque: { no: '100002', bank } })
     await chequeStatus(returned, 'deposited')
     await chequeStatus(returned, 'bounced', 'Refer to drawer')
-    await pay({ customer: beta, company: 1, bills: [b1], amount: 40_000, cheque: { no: '100002', bank, redeposit: returned } })
+    receipts = { returned, again: await pay({ customer: beta, company: 1, bills: [b1], amount: 40_000, cheque: { no: '100002', bank, redeposit: returned } }) }
     await pay({ customer: beta, company: 2, bills: [b2], amount: 10_000, cheque: { no: '100003', bank, date: day(10) } })
     const wrong = await pay({ customer: gamma, company: 1, bills: [c1], amount: 5_000 })
     await value('select public.add_credit_note($1, $2, $3, $4) as v', [c1, 10_000, 'Damaged goods returned', null])
@@ -191,6 +192,9 @@ describe('screen queries match the screen model (NFR-1)', () => {
       }
     }
     expect((await server.cheques({ company: '', tab: 'All', offset: 1, limit: 1 })).rows).toHaveLength(1)
+    // Step 8: the returned cheque names the payment that presented it again, so the Bounced tab shows it is done.
+    const bounced = (await server.cheques({ company: '', tab: 'Bounced', offset: 0, limit: 50 })).rows
+    expect(bounced.map((payment) => [payment.id, payment.cheque?.redepositedAs])).toEqual([[receipts.returned, receipts.again]])
     expect(await server.chequeLookup('100002', 'HNB')).toEqual(await reference.chequeLookup('100002', 'HNB'))
     expect(await server.chequeLookup('100002', 'HNB')).toHaveLength(2)
   })

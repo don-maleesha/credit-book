@@ -40,6 +40,7 @@ export function paymentFromServer(payment: ServerPayment, billOf?: (ref: string)
       no: cheque.no, bank: cheque.bank, date: cheque.date, status: chequeStates[payment.state] ?? 'Received',
       deposited: cheque.depositedOn ?? undefined, cleared: cheque.clearedOn ?? undefined, bounced: cheque.bouncedOn ?? undefined,
       reason: cheque.bounceReason ?? undefined, branch: cheque.branch ?? undefined, redepositOf: cheque.redepositOf ?? undefined,
+      ...(cheque.redepositedAs ? { redepositedAs: cheque.redepositedAs } : {}),
     } : payment.method === 'cheque' ? { no: '', bank: '', date: '', status: chequeStates[payment.state] ?? 'Received' } : undefined,
     reversed: payment.reversed ?? undefined,
   }

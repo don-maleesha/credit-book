@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Queries } from '../domain/queries'
 import { en } from '../i18n/en'
 import { useStore, type Store } from '.'
+import { usePulse } from './pulse'
 
 export type QueryResult<T> = {
   data: T | undefined
@@ -49,6 +50,17 @@ export function useQuery<T>(key: string | null, ask: (queries: Queries) => Promi
     error: same ? result?.error ?? '' : '',
     retry: () => setAttempt((count) => count + 1),
   }
+}
+
+/**
+ * Dashboard and menu badges (FR-38, FR-39). Asked again after every save and on every pulse beat,
+ * keeping the last figures on screen meanwhile. Earlier beats' answers are dropped from the cache.
+ */
+export function useSummary() {
+  const store = useStore()
+  const key = 'summary:' + usePulse()
+  for (const old of store.cache.keys()) if (old.startsWith('summary:') && old !== key) store.cache.delete(old)
+  return useQuery(key, (queries) => queries.summary(), true)
 }
 
 /** The value once it has stopped changing for a moment, so a search asks once per pause in typing. */

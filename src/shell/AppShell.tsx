@@ -6,7 +6,7 @@ import { formatDate } from '../domain/format'
 import { en } from '../i18n/en'
 import { scopeSummary } from '../domain/queries'
 import { useStore } from '../store'
-import { useQuery } from '../store/query'
+import { useSummary } from '../store/query'
 import { useCompany } from './company'
 
 type MenuItem = { to: string; label: string; short?: string; icon: IconName }
@@ -25,7 +25,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   const store = useStore()
   const { company } = useCompany()
   const toast = useToast()
-  const summary = useQuery('summary', (queries) => queries.summary(), true).data
+  const summary = useSummary().data
   const scoped = summary && scopeSummary(summary, company)
   const items = store.user.isOwner ? [...menu, { to: '/settings', label: en.nav.settings, icon: 'settings' as const }] : menu
   const counts: Record<string, number> = {
@@ -36,7 +36,8 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   const link = (item: MenuItem, tab: boolean) =>
     <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => (isActive ? 'on' : undefined)}>
       <Icon name={item.icon} />{tab && item.short ? item.short : item.label}
-      {!tab && counts[item.to] ? <span className="count" aria-label={en.nav.needAttention(counts[item.to])}>{counts[item.to]}</span> : null}
+      {/* FR-39: on phones the tab bar is the menu, so it shows the counts too, on the icon. */}
+      {counts[item.to] ? <span className="count" aria-label={en.nav.needAttention(counts[item.to])}>{tab && counts[item.to] > 99 ? '99+' : counts[item.to]}</span> : null}
     </NavLink>
 
   return <>

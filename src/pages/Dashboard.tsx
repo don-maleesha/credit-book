@@ -7,7 +7,7 @@ import { scopeSummary } from '../domain/queries'
 import { useCompany } from '../shell/company'
 import { useWorkspace } from '../shell/workspace'
 import { useStore } from '../store'
-import { useQuery } from '../store/query'
+import { useSummary } from '../store/query'
 
 const t = en.dashboard
 
@@ -18,7 +18,7 @@ export function Dashboard() {
   const workspace = useWorkspace()
   const navigate = useNavigate()
   const { today } = store
-  const summary = useQuery('summary', (queries) => queries.summary(), true)
+  const summary = useSummary()
   const rows = summary.data ?? []
   const scoped = scopeSummary(rows, company)
   const month = Number(today.slice(5, 7)) - 1
