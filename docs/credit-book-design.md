@@ -181,7 +181,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 **Left menu.** It is sticky, 16px from the top. From top to bottom:
 
 1. **Brand.** A 34px square with radius 9px in `--accent`, holding "CB" in white Manrope 800. Next to it, "Credit Book" in Manrope 1.05rem, with the distributor name and town below in 12px `--muted`.
-2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Ageing report. The owner also sees a sixth, **Settings** (companies and banks now; users and the audit log later). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
+2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Reports. Reports holds three pages as tabs (Ageing, Collections, Bank run list), so adding reports does not lengthen the menu. The owner also sees a sixth, **Settings** (companies and banks now; users and the audit log later). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
    - Each item has an 18px line icon (stroke 1.8, `--muted`) and a text label.
    - Item padding is 9px × 10px with radius 8px. Below 760px the item is at least 44px tall.
    - Hover: `--surface-2` background.
@@ -203,7 +203,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 ### 6.2 Phone (820px or narrower)
 
 - The left menu is hidden. The top bar shows a small brand (a 28px "CB" square with "Credit Book"), then the company switcher on a full-width row below it. The date is hidden.
-- A **bottom tab bar** is fixed to the bottom. It has a `--surface` background with a 1px `--line` top border, and adds the safe-area inset to its bottom padding. It has five equal tabs: a 20px icon over a text label (Dashboard, Bills, Cheques, Customers, Ageing). The active tab is `--accent` and the others are `--muted`. Below 760px each tab is at least 44px tall, with a 13px label.
+- A **bottom tab bar** is fixed to the bottom. It has a `--surface` background with a 1px `--line` top border, and adds the safe-area inset to its bottom padding. It has five equal tabs: a 20px icon over a text label (Dashboard, Bills, Cheques, Customers, Reports). The active tab is `--accent` and the others are `--muted`. Below 760px each tab is at least 44px tall, with a 13px label.
 - Add bottom padding to the page of the bar height plus 84px, so the bar never covers content.
 
 ### 6.3 Breakpoints
@@ -390,8 +390,21 @@ Fields, in two columns (one on phones):
   - A bounced cheque adds a debit row: "Cheque returned: {reason}".
   - Cancelled or reversed rows stay visible and struck through.
   - The footer reads "Balance as at dd/mm/yyyy".
+  - **From and To dates** (FR-40), empty by default. With a From date the table opens with a "Balance brought forward" row; lines after To are left out and the footer gives the balance as at To.
+  - **Print or save as PDF** prints the shop name, the statement and a "Credit Book · company · Printed dd/mm/yyyy" line; the summary boxes, ageing panel and buttons are left off the paper.
 
-### 7.9 Ageing report
+### 7.9 Reports
+
+Three pages under the one Reports menu item, with chip tabs at the top: Ageing, Collections, Bank run list. Each has **Export to Excel** (an .xlsx with a bold, frozen header row and amounts as numbers) and **Print or save as PDF** (FR-41). On paper the menu, tabs, filters and buttons are hidden and a "Credit Book · company · Printed dd/mm/yyyy" line shows under the title.
+
+**Collections** (FR-41, cash reconciliation): From and To dates, from the 1st of this month to today by default.
+- A summary table: one row per company with Cash, Cheques and Total, the number of payments under the company, and a totals row. Reversed payments and returned cheques are not counted.
+- Below it every payment received in the dates, oldest first: Received, Receipt, Shop, Company, Method, Cheque (number · bank), Status, Amount. Reversed payments and returned cheques stay in the list, struck through and tagged "not counted".
+- At most 2,000 rows are listed; past that a note asks to narrow the dates. The totals always cover the whole range.
+
+**Bank run list** (FR-42): cheques in hand whose cheque date has come, earliest first, for one trip to the bank. "Dated up to" is today by default. Columns: Cheque date, Cheque, Bank (branch underneath), Shop, Company, Receipt, Amount, with the count and total. The Cheques page links to it from the In hand tab.
+
+#### Ageing
 
 - **Title:** "Ageing report". Subtitle: "Outstanding balances grouped by how many days they are past the due date. As at dd/mm/yyyy."
 - **Five summary buckets**, each with its amount and "N% of total".

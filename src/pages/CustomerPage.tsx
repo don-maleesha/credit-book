@@ -10,6 +10,7 @@ import { useWorkspace } from '../shell/workspace'
 import { useStore } from '../store'
 import { useQuery } from '../store/query'
 import { NotFound } from './NotFound'
+import { PrintNote, ReportActions } from './ReportBar'
 
 const t = en.customer
 
@@ -21,6 +22,9 @@ export function CustomerPage() {
   const workspace = useWorkspace()
   const toast = useToast()
   const [applying, setApplying] = useState('')
+  // FR-40: the statement for a date range; empty means from the first line, or up to today.
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   // NFR-1: just this shop's bills and payments, in every company.
   const result = useQuery('customer:' + id, (queries) => queries.customer(id))
   const customer = store.customers.find((item) => item.id === id)
@@ -64,6 +68,12 @@ export function CustomerPage() {
   rows.sort((a, b) => ((a.d ?? '') < (b.d ?? '') ? -1 : (a.d ?? '') > (b.d ?? '') ? 1 : a.step - b.step))
   let balance = 0
   for (const row of rows) { balance += row.dr - row.cr; row.bal = balance }
+  // Lines before the range fold into one opening balance; lines after it are left out.
+  const before = from ? rows.filter((row) => (row.d ?? '') < from) : []
+  const opening = before.length ? before[before.length - 1].bal ?? 0 : 0
+  const shown = rows.filter((row) => (!from || (row.d ?? '') >= from) && (!to || (row.d ?? '') <= to))
+  const closing = (to ? rows.filter((row) => (row.d ?? '') <= to) : rows).at(-1)?.bal ?? 0
+  const end = to || store.today
 
   const uncleared = payments.filter((payment) => payment.cheque && !payment.reversed && (payment.cheque.status === 'Received' || payment.cheque.status === 'Deposited'))
   const used = limitUsed(stats.all, customer.limit)
@@ -83,25 +93,26 @@ export function CustomerPage() {
   }
 
   return <>
-    <div className="crumb"><Link to="/customers">{en.nav.customers}</Link> / {customer.name}</div>
+    <div className="crumb no-print"><Link to="/customers">{en.nav.customers}</Link> / {customer.name}</div>
     <div className="page-head">
       <div><h1>{customer.name}</h1>
         <p>{customer.town} · {customer.owner} · {customer.phone} · {customer.route}</p>
         <p style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}><span className="tag">{t.dealsWith}</span> <CoChips names={customer.companies} />
           {customer.blacklist && <Blacklisted customer={customer} reason />}
           {customer.blacklist?.on && <span className="tag">{t.blacklistedOn(formatDate(customer.blacklist.on))}</span>}</p>
-        {credits.map((item) => <p key={item.name} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <PrintNote />
+        {credits.map((item) => <p key={item.name} className="no-print" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="tag ok">{t.credit(formatMoney(item.amount), item.name)}</span>
           {item.open && <button type="button" className="btn sm" disabled={applying === item.name} aria-label={t.applyCreditLabel(item.name)} onClick={() => applyCredit(item.name)}>{t.applyCredit}</button>}
         </p>)}</div>
-      <span className="btn-row">
+      <span className="btn-row no-print">
         <button type="button" className="btn" onClick={() => workspace.openEditCustomer(customer.id)}>{t.edit}</button>
         {store.user.isOwner && <button type="button" className="btn" onClick={() => workspace.openBlacklist(customer.id)}>{customer.blacklist ? t.removeBlacklist : t.blacklist}</button>}
         <button type="button" className="btn" onClick={() => workspace.openNewBill(customer.id)}>{en.common.newBill}</button>
         {stats.out > 0 && <button type="button" className="btn primary" onClick={() => workspace.openPayment({ customer: customer.id })}>{en.common.recordPayment}</button>}
       </span>
     </div>
-    <div className="kpis">
+    <div className="kpis no-print">
       <div className="kpi"><span className="k">{t.outstanding}</span><span className="v">{formatMoney(stats.out)}</span>
         <span className="s">{t.openBills(stats.open.length)}{company ? ` · ${company}` : ''}</span></div>
       <div className="kpi bad"><span className="k">{t.overdue}</span><span className="v">{formatMoney(stats.overdue)}</span>
@@ -111,21 +122,32 @@ export function CustomerPage() {
       <div className="kpi"><span className="k">{t.notCleared}</span><span className="v">{formatMoney(uncleared.reduce((sum, payment) => sum + payment.amount, 0))}</span>
         <span className="s">{t.notClearedNote(uncleared.length, customer.days)}</span></div>
     </div>
-    <section className="panel" style={{ marginBottom: 16 }}><div className="panel-h"><h2>{t.ageing}</h2><span className="tag">{t.byDays}</span></div>
+    <section className="panel no-print" style={{ marginBottom: 16 }}><div className="panel-h"><h2>{t.ageing}</h2><span className="tag">{t.byDays}</span></div>
       <div className="panel-b"><div className="buckets">{buckets.map((value, index) =>
         <div key={index} className={`bucket ${value && index >= 2 ? 'hot' : value && index === 1 ? 'warm' : ''}`}>
           <div className="k">{en.ageing.buckets[index]}</div><div className="v">{formatMoney(value)}</div></div>)}</div></div>
     </section>
-    <section className="panel"><div className="panel-h"><h2>{t.statement}</h2><span className="tag">{company || en.topbar.allCompanies}</span></div>
+    <section className="panel"><div className="panel-h"><h2>{t.statement}</h2>
+      <span className="tag">{company || en.topbar.allCompanies} · {t.period(formatDate(from), formatDate(to))}</span>
+      <ReportActions /></div>
+      <div className="toolbar">
+        <label className="tag" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{en.reports.from}
+          <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label className="tag" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>{en.reports.to}
+          <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
+        {(from || to) && <button type="button" className="btn sm" onClick={() => { setFrom(''); setTo('') }}>{t.clearDates}</button>}
+      </div>
       <div className="tbl-wrap"><table>
         <thead><tr><th>{t.columns.date}</th><th>{t.columns.reference}</th><th>{t.columns.details}</th><th className="r">{t.columns.debit}</th><th className="r">{t.columns.credit}</th><th className="r">{t.columns.balance}</th></tr></thead>
-        <tbody>{rows.map((row, index) => <tr key={index} className={row.struck ? 'struck' : undefined}>
+        <tbody>{from && <tr><td><DateText value={from} /></td><td /><td><b style={{ fontWeight: 600 }}>{t.broughtForward}</b></td><td /><td />
+          <td className="r mono">{formatMoney(opening)}</td></tr>}
+          {shown.map((row, index) => <tr key={index} className={row.struck ? 'struck' : undefined}>
           <td><DateText value={row.d} /></td><td className="mono">{row.ref}</td><td>{row.desc}</td>
           <td className="r">{row.dr ? formatMoney(row.dr) : ''}</td>
           <td className="r" style={{ color: 'var(--ok)' }}>{row.cr ? formatMoney(row.cr) : ''}</td>
           <td className="r mono">{formatMoney(row.bal ?? 0)}</td>
         </tr>)}</tbody>
-        <tfoot><tr><td colSpan={5}>{t.balanceAt(formatDate(store.today))}{uncleared.length ? t.includesCheques : ''}</td><td className="r mono">{formatMoney(balance)}</td></tr></tfoot>
+        <tfoot><tr><td colSpan={5}>{t.balanceAt(formatDate(end))}{uncleared.some((payment) => !to || (payment.date ?? '') <= to) ? t.includesCheques : ''}</td><td className="r mono">{formatMoney(closing)}</td></tr></tfoot>
       </table></div>
     </section>
   </>

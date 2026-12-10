@@ -199,6 +199,29 @@ describe('screen queries match the screen model (NFR-1)', () => {
     expect(await server.chequeLookup('100002', 'HNB')).toHaveLength(2)
   })
 
+  it('collections by date, company and method, and the bank run list (step 9)', async () => {
+    for (const query of [
+      { company: '', from: today, to: today }, { company: 'Raigam', from: '', to: '' }, { company: 'Wijaya Products', from: day(-30), to: today },
+      { company: '', from: day(-30), to: day(-1) },
+    ]) expect(await server.collections(query), JSON.stringify(query)).toEqual(await reference.collections(query))
+    const all = await server.collections({ company: '', from: today, to: today })
+    // Seven payments came in today; the reversed one and the returned cheque do not count.
+    expect(all.count).toBe(7)
+    expect(all.totals).toEqual([
+      { company: 'Raigam', method: 'Cash', count: 2, amount: 90_000 },
+      { company: 'Raigam', method: 'Cheque', count: 1, amount: 40_000 },
+      { company: 'Wijaya Products', method: 'Cheque', count: 2, amount: 90_000 },
+    ])
+    expect((await server.collections({ company: '', from: day(-30), to: day(-1) })).count).toBe(0)
+
+    for (const query of [{ company: '', upTo: today }, { company: '', upTo: day(10) }, { company: 'Wijaya Products', upTo: day(30) }]) {
+      expect(await server.bankRun(query), JSON.stringify(query)).toEqual(await reference.bankRun(query))
+    }
+    // The cheque presented again is due today; the post-dated one only from day 10.
+    expect((await server.bankRun({ company: '', upTo: today })).map((payment) => payment.id)).toEqual([receipts.again])
+    expect(await server.bankRun({ company: '', upTo: day(10) })).toHaveLength(2)
+  })
+
   it('tells the new bill form its reference, and only staff can ask', async () => {
     expect((await value<Catalog>('select public.credit_book_catalog() as v')).nextBillReference).toBe('BL-000008')
     await as(stranger)

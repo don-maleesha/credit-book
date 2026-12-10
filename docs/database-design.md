@@ -218,6 +218,8 @@ erDiagram
    | `credit_book_ageing(text)` | staff | what each shop owes by days past due |
    | `credit_book_cheque_list(...)` | staff | one page of cheques in a tab, with the count for each tab and the amount in view; a returned cheque names the payment that presented it again |
    | `credit_book_cheque_lookup(text, text)` | staff | BR-7: earlier payments with the same cheque number and bank |
+   | `credit_book_collections(text, date, date, int)` | staff | FR-41: payments received in a date range, totalled by company and method (reversed payments and returned cheques not counted), and the first rows of the list |
+   | `credit_book_bank_run(text, date)` | staff | FR-42: cheques in hand, not reversed, dated up to the given day, earliest first |
    | `credit_book_dashboard()` | staff | every bill and payment at once. No longer used by the app (too slow with years of data); kept for existing callers and tests |
    | `add_customer(...)` | staff; credit terms owner only | new shop and its company links |
    | `update_customer(...)` | staff; credit terms owner only | edit a shop; refuses to remove a company with open bills |

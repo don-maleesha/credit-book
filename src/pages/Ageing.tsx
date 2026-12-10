@@ -4,6 +4,7 @@ import { en } from '../i18n/en'
 import { useCompany } from '../shell/company'
 import { useStore } from '../store'
 import { useQuery } from '../store/query'
+import { PrintNote, ReportActions, ReportTabs } from './ReportBar'
 
 const t = en.ageing
 
@@ -25,8 +26,17 @@ export function Ageing() {
   const grand = totals.reduce((a, b) => a + b, 0)
   const tone = (value: number, index: number) => (value && index >= 2 ? 'hot' : value && index === 1 ? 'warm' : '')
 
+  // FR-41: the same table in Excel, with a totals row.
+  const sheet = () => [
+    [t.customer, t.town, ...t.buckets, t.total],
+    ...rows.map(({ customer, buckets, total }) => [customer.name, customer.town, ...buckets.map((cents) => ({ cents })), { cents: total }]),
+    [t.total, '', ...totals.map((cents) => ({ cents })), { cents: grand }],
+  ]
+
   return <>
-    <div className="page-head"><div><h1>{t.title}</h1><p>{t.subtitle(company, formatDate(store.today))}</p></div></div>
+    <ReportTabs />
+    <div className="page-head"><div><h1>{t.title}</h1><p>{t.subtitle(company, formatDate(store.today))}</p><PrintNote /></div>
+      {rows.length > 0 && <ReportActions sheet={{ file: t.file(store.today), name: t.sheet, rows: sheet }} />}</div>
     <div className="buckets report" style={{ marginBottom: 16 }}>{totals.map((value, index) =>
       <div key={index} className={`bucket ${tone(value, index)}`}>
         <div className="k">{t.buckets[index]}</div><div className="v">{formatMoney(value)}</div>

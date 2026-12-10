@@ -6,6 +6,8 @@ import { useToast } from './components/Toast'
 import { en } from './i18n/en'
 import { sriLankaDate } from './domain/ledger'
 import { Ageing } from './pages/Ageing'
+import { BankRun } from './pages/BankRun'
+import { Collections } from './pages/Collections'
 import { BillPage } from './pages/BillPage'
 import { Bills } from './pages/Bills'
 import { Cheques } from './pages/Cheques'
@@ -46,6 +48,8 @@ function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void 
             <Route path="customers" element={<Customers />} />
             <Route path="customers/:id" element={<CustomerPage />} />
             <Route path="ageing" element={<Ageing />} />
+            <Route path="collections" element={<Collections />} />
+            <Route path="bank-run" element={<BankRun />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>
