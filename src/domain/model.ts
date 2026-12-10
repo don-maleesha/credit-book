@@ -31,6 +31,8 @@ export type Cheque = {
   branch?: string
   /** Receipt of the returned cheque this one presents again (BR-7). */
   redepositOf?: string
+  /** On a returned cheque: the active payment that presented it again, so it needs no more attention. */
+  redepositedAs?: string
 }
 
 export type Payment = {

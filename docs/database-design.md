@@ -216,7 +216,7 @@ erDiagram
    | `credit_book_customer(int)` | staff | one shop's bills, payments, credit notes and corrections, in every company |
    | `credit_book_customer_list(...)` | staff | one page of shops, most owed first, with owed, overdue, owed to every company and oldest overdue bill |
    | `credit_book_ageing(text)` | staff | what each shop owes by days past due |
-   | `credit_book_cheque_list(...)` | staff | one page of cheques in a tab, with the count for each tab and the amount in view |
+   | `credit_book_cheque_list(...)` | staff | one page of cheques in a tab, with the count for each tab and the amount in view; a returned cheque names the payment that presented it again |
    | `credit_book_cheque_lookup(text, text)` | staff | BR-7: earlier payments with the same cheque number and bank |
    | `credit_book_dashboard()` | staff | every bill and payment at once. No longer used by the app (too slow with years of data); kept for existing callers and tests |
    | `add_customer(...)` | staff; credit terms owner only | new shop and its company links |
@@ -242,7 +242,7 @@ erDiagram
    | `bill_state` (view), `bill_balance_of(...)`, `bill_status_of(...)`, `bill_rows_json(text[])`, `payments_json(text[])`, `bill_slice_json(text[], text[])` | internal | BR-1 for many bills at once, and the JSON shapes the screen functions share |
 
 5. **Uniqueness the SRS asks for is enforced in the database:** shop name plus town (ignoring case), printed bill number per company, company name and bill prefix.
-6. **Dates use Sri Lanka time.** "Today" is `(now() at time zone 'Asia/Colombo')::date`.
+6. **Dates use Sri Lanka time.** "Today" is `(now() at time zone 'Asia/Colombo')::date`. Overdue status is worked out each time it is asked for, so the daily 00:05 job in BR-1 is not needed: the dashboard and menu badges ask again every 5 minutes and when the user comes back to the app, which also moves them on to a new day.
 7. **Every change is logged (FR-45).** Triggers on companies, customers, customer_companies, bills, credit_notes, payments, allocations, cheques, banks and app_settings write a row to `audit_log` with the user, the row before and after, and the action and reason the function set. The app cannot read or change the log; a trigger refuses any update or delete.
 8. **Change the schema only with a new migration file.** Never edit a migration that has been applied anywhere else.
 

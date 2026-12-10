@@ -228,6 +228,7 @@ export const en = {
     reversed: 'Reversed',
     branch: (bank: string, branch: string) => `${bank}, ${branch}`,
     redepositOf: (receipt: string) => `Re-deposit of ${receipt}`,
+    presentedAgain: (receipt: string) => `Presented again as ${receipt}`,
   },
   correct: {
     // FR-17, BR-5, BR-6: owner only, with a reason; the history keeps before and after.

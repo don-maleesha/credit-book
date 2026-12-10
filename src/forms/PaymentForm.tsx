@@ -8,7 +8,7 @@ import { allocate, chequeWarnings, dealsWith, earlierCheque, normalizeChequeNumb
 import { scopeSummary } from '../domain/queries'
 import { useCompany } from '../shell/company'
 import { useStore, type NewPayment } from '../store'
-import { useQuery } from '../store/query'
+import { useQuery, useSummary } from '../store/query'
 
 const t = en.payment
 
@@ -17,7 +17,8 @@ export function PaymentForm({ bill: focusRef, customer: customerHint, onClose }:
   const { company: scope } = useCompany()
   // Starts with the bill it was opened from, else the shop it was opened from, else the most overdue shop, else no shop.
   const focus = useQuery(focusRef ? 'bill:' + focusRef : null, (queries) => queries.bill(focusRef!))
-  const summary = useQuery(focusRef || customerHint ? null : 'summary', (queries) => queries.summary())
+  // The badges' figures, usually already loaded.
+  const summary = useSummary()
   const focusBill = focus.data?.bills.find((bill) => bill.ref === focusRef)
   const waiting = focusRef ? focus.data === undefined && !focus.error : !customerHint && summary.data === undefined && !summary.error
   if (waiting) return <Modal title={t.title} titleId="payTitle" onClose={onClose} onSubmit={() => undefined} submitLabel={t.submit} busy>

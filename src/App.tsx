@@ -18,6 +18,7 @@ import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
 import { StoreProvider, useDemoStore, type Store } from './store'
+import { usePulse } from './store/pulse'
 import {
   addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   recordPayment, reversePayment, rpc, serverQueries, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
@@ -55,6 +56,8 @@ function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void 
 }
 
 function DemoApp() {
+  // Re-rendered on each pulse beat, so "today" moves on at midnight.
+  usePulse()
   return <Workspace store={useDemoStore()} />
 }
 
@@ -67,6 +70,8 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
   // 'access' when the database says this account is not staff, so the screen can offer Sign out.
   const [failed, setFailed] = useState<false | 'load' | 'access'>(false)
   const [attempt, setAttempt] = useState(0)
+  // Re-rendered on each pulse beat, so "today" moves on at midnight (and every screen asks again).
+  usePulse()
 
   useEffect(() => {
     let current = true

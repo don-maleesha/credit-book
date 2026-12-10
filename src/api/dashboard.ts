@@ -15,6 +15,8 @@ export type ServerPayment = {
   cheque: {
     no: string; bank: string; branch: string | null; date: string
     depositedOn: string | null; clearedOn: string | null; bouncedOn: string | null; bounceReason: string | null; redepositOf: string | null
+    /** Since migration 202612120001. */
+    redepositedAs?: string | null
   } | null
   /** billNo arrives with migration 202612110001. */
   allocations: { bill: string; amount: number; billNo?: string }[]

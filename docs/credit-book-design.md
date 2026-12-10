@@ -189,6 +189,8 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
    - **Count badges** on the right, as small rounded chips (`--warn-soft` / `--warn`):
      - Bills shows the number of overdue bills.
      - Cheques shows the number of cheques that are ready to deposit (the cheque date has arrived and they are still in hand).
+     - On phones the same counts sit on the tab bar icons (FR-39), shown as 99+ above 99.
+     - The counts and the dashboard refresh after every save, every 5 minutes, and when the user comes back to the app.
 3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. Put the signed-in user's name and role, and Sign out, at the bottom of the menu instead.
 
 **Top bar** (above the main column). It is sticky at the top, has the `--bg` background, 6px top and 14px bottom padding, and a 26px margin below. From left to right:

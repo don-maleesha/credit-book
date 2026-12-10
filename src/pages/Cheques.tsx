@@ -74,5 +74,6 @@ function ChequeNote({ payment, today }: { payment: Payment; today: string }) {
   }
   if (cheque.status === 'Deposited') return cheque.deposited ? <>{t.depositedOn(formatShortDate(cheque.deposited))}</> : null
   if (cheque.status === 'Cleared') return cheque.cleared ? <>{t.clearedOn(formatShortDate(cheque.cleared))}</> : null
-  return <span className="tag bad">{t.bouncedOn(cheque.reason ?? '', formatShortDate(cheque.bounced))}</span>
+  return <><span className="tag bad">{t.bouncedOn(cheque.reason ?? '', formatShortDate(cheque.bounced))}</span>
+    {cheque.redepositedAs && <> <span className="tag ok">{t.presentedAgain(cheque.redepositedAs)}</span></>}</>
 }
