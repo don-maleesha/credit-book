@@ -231,11 +231,15 @@ erDiagram
    | `credit_book_bill(text)` | staff | one bill with its payments, credit notes and corrections |
    | `credit_book_customer(int)` | staff | one shop's bills, payments, credit notes and corrections, in every company |
    | `credit_book_customer_list(...)` | staff | one page of shops, most owed first, with owed, overdue, owed to every company and oldest overdue bill |
-   | `credit_book_ageing(text)` | staff | what each shop owes by days past due |
+   | `credit_book_ageing(text)` | staff | what each shop owes by days past due. The app now uses `credit_book_ageing_page`; kept for existing callers |
+   | `credit_book_ageing_page(text, int, int)` | staff | FR-41: one page of the ageing report, most money 31+ days late first, then most owed, with the bucket totals for every shop |
+   | `credit_book_statement(int, text, date, date, int, int)` | staff | FR-40: one page of a shop's statement lines in a date range with the running balance, plus the balance brought forward, the closing balance and whether it counts an uncleared cheque |
    | `credit_book_cheque_list(...)` | staff | one page of cheques in a tab, with the count for each tab and the amount in view; a returned cheque names the payment that presented it again |
    | `credit_book_cheque_lookup(text, text)` | staff | BR-7: earlier payments with the same cheque number and bank |
    | `credit_book_collections(text, date, date, int)` | staff | FR-41: payments received in a date range, totalled by company and method (reversed payments and returned cheques not counted), and the first rows of the list |
-   | `credit_book_bank_run(text, date)` | staff | FR-42: cheques in hand, not reversed, dated up to the given day, earliest first |
+   | `credit_book_collections_page(text, date, date, int, int)` | staff | FR-41: as `credit_book_collections` (still kept), with one page of the list at a given offset |
+   | `credit_book_bank_run(text, date)` | staff | FR-42: cheques in hand, not reversed, dated up to the given day, earliest first. The app now uses `credit_book_bank_run_page`; kept for existing callers |
+   | `credit_book_bank_run_page(text, date, int, int)` | staff | FR-42: one page of the bank run list, with the count and amount of every cheque on it |
    | `credit_book_audit_log(...)` | owner | FR-46: one page of the audit log, newest first, by kind of record, record (reference, printed bill number or shop name), user and date, with the staff list for the user filter |
    | `credit_book_bill_numbers(jsonb)` | staff | FR-47: which printed bill numbers are already in Credit Book, for the import preview |
    | `import_opening_balances(text, jsonb, jsonb, jsonb)` | owner | FR-47: shops, open bills, opening payments (OB-, no received date) and uncleared cheques from the template, in one transaction; an error names the sheet and row |

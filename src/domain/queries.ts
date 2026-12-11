@@ -2,6 +2,7 @@
 // (supabase/migrations/202612110001_page_queries.sql). ledgerQueries works out the same answers
 // from a whole ledger: test mode uses it, and the database tests check the functions against it.
 import type { ExistingBill } from './opening'
+import { statementPage, type StatementPage, type StatementQuery } from './statement'
 import { customerStats, daysBetween, inCompany, type Bill, type BillFilter, type BillStatus, type ChequeTab, type Ledger, type Payment } from './model'
 
 /** The most rows the database sends for one page; lists choose 10, 25, 50 or 100 (store/pageSize.ts). */
@@ -34,21 +35,27 @@ export type CustomerQuery = { company: string; search: string; offset: number; l
 export type CustomerRow = { id: string; out: number; overdue: number; all: number; oldest: number }
 export type CustomerList = { total: number; rows: CustomerRow[] }
 export type AgeingRow = { customer: string; buckets: number[] }
+/** FR-41: a page of the ageing report. Shops with the most money 31 days or more late first, then the most owed. */
+export type AgeingQuery = { company: string; offset: number; limit: number }
+/** totals: the five buckets for every shop in the report, not just this page. */
+export type AgeingPage = { count: number; totals: number[]; rows: AgeingRow[] }
 export type ChequeQuery = { company: string; tab: ChequeTab; offset: number; limit: number }
 export type ChequeList = { counts: Record<ChequeTab, number>; amount: number; rows: Payment[] }
-/** FR-43: payments received from one day to another. */
-export type CollectionsQuery = { company: string; from: string; to: string }
-/** Most rows a report lists; the totals always cover the whole range. */
-export const reportRows = 2000
+/** FR-43: payments received from one day to another, a page at a time. */
+export type CollectionsQuery = { company: string; from: string; to: string; offset: number; limit: number }
+/** Most rows a report sends at once, for Print and Excel; the totals always cover the whole report. */
+export const reportRows = 10_000
 export type CollectionsReport = {
   /** Payments that still stand (not reversed, cheque not returned), by company and method. */
   totals: { company: string; method: 'Cash' | 'Cheque'; count: number; amount: number }[]
-  /** Every payment received in the range; rows holds the first reportRows of them, oldest first. */
+  /** Every payment received in the range; rows holds one page of them, oldest first. */
   count: number
   rows: Payment[]
 }
-/** FR-42: cheques in hand whose date has come by upTo. */
-export type BankRunQuery = { company: string; upTo: string }
+/** FR-42: cheques in hand whose date has come by upTo, a page at a time. */
+export type BankRunQuery = { company: string; upTo: string; offset: number; limit: number }
+/** count and amount cover the whole list. */
+export type BankRunPage = { count: number; amount: number; rows: Payment[] }
 
 /** FR-46: the audit log, newest first. record matches a reference, a printed bill number or a shop name. */
 export type AuditQuery = { entity: string; record: string; user: string; from: string; to: string; offset: number; limit: number }
@@ -66,12 +73,14 @@ export type Queries = {
   /** One shop's bills, payments and credit notes, in every company. */
   customer(id: string): Promise<Ledger>
   customers(query: CustomerQuery): Promise<CustomerList>
-  ageing(company: string): Promise<AgeingRow[]>
+  ageing(query: AgeingQuery): Promise<AgeingPage>
+  /** FR-40: a page of a shop's statement, with the running balance. */
+  statement(query: StatementQuery): Promise<StatementPage>
   cheques(query: ChequeQuery): Promise<ChequeList>
   /** BR-7: payments with this cheque number and bank. */
   chequeLookup(no: string, bank: string): Promise<Payment[]>
   collections(query: CollectionsQuery): Promise<CollectionsReport>
-  bankRun(query: BankRunQuery): Promise<Payment[]>
+  bankRun(query: BankRunQuery): Promise<BankRunPage>
   /** Owner only. null in test mode, which keeps no audit log. */
   auditLog(query: AuditQuery): Promise<AuditPage | null>
   /** FR-47: which of these printed bill numbers are already in Credit Book. */
@@ -200,15 +209,25 @@ export function ledgerQueries(ledger: Ledger, today: string): Queries {
       return { total: rows.length, rows: rows.slice(query.offset, query.offset + query.limit).map(({ id, out, overdue, all, oldest }) => ({ id, out, overdue, all, oldest })) }
     },
 
-    async ageing(company) {
+    async ageing(query) {
       const rows = new Map<string, number[]>()
       for (const bill of ledger.bills) {
-        if (bill.balance <= 0 || !inCompany(company)(bill) || !shop.has(bill.customer)) continue
+        if (bill.balance <= 0 || !inCompany(query.company)(bill) || !shop.has(bill.customer)) continue
         const buckets = rows.get(bill.customer) ?? rows.set(bill.customer, [0, 0, 0, 0, 0]).get(bill.customer)!
         const late = bill.late
         buckets[late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : late <= 90 ? 3 : 4] += bill.balance
       }
-      return [...rows].map(([customer, buckets]) => ({ customer, buckets }))
+      const late = (buckets: number[]) => buckets[2] + buckets[3] + buckets[4]
+      const sum = (buckets: number[]) => buckets.reduce((a, b) => a + b, 0)
+      const list = [...rows].map(([customer, buckets]) => ({ customer, buckets }))
+        .sort((a, b) => late(b.buckets) - late(a.buckets) || sum(b.buckets) - sum(a.buckets) || a.customer.localeCompare(b.customer, undefined, { numeric: true }))
+      const totals = [0, 0, 0, 0, 0]
+      for (const row of list) row.buckets.forEach((value, index) => { totals[index] += value })
+      return { count: list.length, totals, rows: list.slice(query.offset, query.offset + query.limit) }
+    },
+
+    async statement(query) {
+      return statementPage(ledger, query)
     },
 
     async cheques(query) {
@@ -243,14 +262,15 @@ export function ledgerQueries(ledger: Ledger, today: string): Queries {
       return {
         totals: [...totals.values()].sort((a, b) => compare(a.company, b.company) || compare(a.method, b.method)),
         count: base.length,
-        rows: base.slice(0, reportRows),
+        rows: base.slice(query.offset, query.offset + query.limit),
       }
     },
 
     async bankRun(query) {
-      return payments.filter((payment) => payment.cheque?.status === 'Received' && !payment.reversed && inCompany(query.company)(payment)
+      const list = payments.filter((payment) => payment.cheque?.status === 'Received' && !payment.reversed && inCompany(query.company)(payment)
         && payment.cheque.date && payment.cheque.date <= query.upTo)
         .sort((a, b) => compare(a.cheque!.date, b.cheque!.date) || compare(a.cheque!.bank, b.cheque!.bank) || compare(a.id, b.id))
+      return { count: list.length, amount: list.reduce((total, payment) => total + payment.amount, 0), rows: list.slice(query.offset, query.offset + query.limit) }
     },
 
     async auditLog() {

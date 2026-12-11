@@ -384,7 +384,6 @@ export const en = {
     from: 'From',
     to: 'To',
     printed: (date: string, company: string) => `Credit Book · ${company || 'All companies'} · Printed ${date}`,
-    tooMany: (shown: number, total: number) => `Showing the first ${shown.toLocaleString('en-LK')} of ${total.toLocaleString('en-LK')}. Narrow the dates to see them all.`,
   },
   collections: {
     title: 'Collections',

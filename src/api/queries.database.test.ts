@@ -182,8 +182,16 @@ describe('screen queries match the screen model (NFR-1)', () => {
       { company: '', search: '', offset: 0, limit: 50 }, { company: 'Raigam', search: '', offset: 0, limit: 50 },
       { company: '', search: 'kandy', offset: 0, limit: 50 }, { company: '', search: '', offset: 1, limit: 2 },
     ]) expect(await server.customers(query), JSON.stringify(query)).toEqual(await reference.customers(query))
-    const byShop = (rows: { customer: string }[]) => [...rows].sort((a, b) => a.customer.localeCompare(b.customer))
-    for (const company of ['', 'Raigam', 'Wijaya Products']) expect(byShop(await server.ageing(company))).toEqual(byShop(await reference.ageing(company)))
+    for (const company of ['', 'Raigam', 'Wijaya Products']) {
+      for (const [offset, limit] of [[0, 10], [0, 1], [1, 1], [2, 10]]) {
+        const query = { company, offset, limit }
+        expect(await server.ageing(query), JSON.stringify(query)).toEqual(await reference.ageing(query))
+      }
+    }
+    // A page of the ageing report: the totals still cover every shop.
+    const ageing = await server.ageing({ company: '', offset: 0, limit: 1 })
+    expect([ageing.count, ageing.rows.length, ageing.rows[0].customer]).toEqual([3, 1, shops.gamma])
+    expect(ageing.totals.reduce((a, b) => a + b, 0)).toBe(80_000 + 60_000 + 20_000)
 
     for (const tab of ['Received', 'Deposited', 'Cleared', 'Bounced', 'All'] as ChequeTab[]) {
       for (const company of ['', 'Raigam']) {
@@ -200,11 +208,12 @@ describe('screen queries match the screen model (NFR-1)', () => {
   })
 
   it('collections by date, company and method, and the bank run list (step 9)', async () => {
+    const page = { offset: 0, limit: 50 }
     for (const query of [
-      { company: '', from: today, to: today }, { company: 'Raigam', from: '', to: '' }, { company: 'Wijaya Products', from: day(-30), to: today },
-      { company: '', from: day(-30), to: day(-1) },
+      { company: '', from: today, to: today, ...page }, { company: 'Raigam', from: '', to: '', ...page }, { company: 'Wijaya Products', from: day(-30), to: today, ...page },
+      { company: '', from: day(-30), to: day(-1), ...page }, { company: '', from: '', to: '', offset: 2, limit: 3 },
     ]) expect(await server.collections(query), JSON.stringify(query)).toEqual(await reference.collections(query))
-    const all = await server.collections({ company: '', from: today, to: today })
+    const all = await server.collections({ company: '', from: today, to: today, ...page })
     // Seven payments came in today; the reversed one and the returned cheque do not count.
     expect(all.count).toBe(7)
     expect(all.totals).toEqual([
@@ -212,14 +221,42 @@ describe('screen queries match the screen model (NFR-1)', () => {
       { company: 'Raigam', method: 'Cheque', count: 1, amount: 40_000 },
       { company: 'Wijaya Products', method: 'Cheque', count: 2, amount: 90_000 },
     ])
-    expect((await server.collections({ company: '', from: day(-30), to: day(-1) })).count).toBe(0)
+    expect((await server.collections({ company: '', from: day(-30), to: day(-1), ...page })).count).toBe(0)
+    // One page of 3, from the third payment; the totals and count still cover the whole range.
+    const paged = await server.collections({ company: '', from: today, to: today, offset: 2, limit: 3 })
+    expect([paged.count, paged.rows.length, paged.totals]).toEqual([7, 3, all.totals])
 
-    for (const query of [{ company: '', upTo: today }, { company: '', upTo: day(10) }, { company: 'Wijaya Products', upTo: day(30) }]) {
+    for (const query of [{ company: '', upTo: today, ...page }, { company: '', upTo: day(10), ...page }, { company: 'Wijaya Products', upTo: day(30), ...page },
+      { company: '', upTo: day(10), offset: 1, limit: 1 }]) {
       expect(await server.bankRun(query), JSON.stringify(query)).toEqual(await reference.bankRun(query))
     }
     // The cheque presented again is due today; the post-dated one only from day 10.
-    expect((await server.bankRun({ company: '', upTo: today })).map((payment) => payment.id)).toEqual([receipts.again])
-    expect(await server.bankRun({ company: '', upTo: day(10) })).toHaveLength(2)
+    expect((await server.bankRun({ company: '', upTo: today, ...page })).rows.map((payment) => payment.id)).toEqual([receipts.again])
+    expect(await server.bankRun({ company: '', upTo: day(10), offset: 1, limit: 1 })).toMatchObject({ count: 2, amount: 50_000 })
+  })
+
+  it('statement lines with the running balance, a page at a time (FR-40)', async () => {
+    for (const customer of [...Object.values(shops), '999']) {
+      for (const company of ['', 'Raigam', 'Wijaya Products']) {
+        for (const range of [{ from: '', to: '' }, { from: day(-50), to: '' }, { from: '', to: day(-20) }, { from: day(-70), to: day(-5) }, { from: day(1), to: '' }]) {
+          for (const [offset, limit] of [[0, 50], [1, 2]]) {
+            const query = { customer, company, ...range, offset, limit }
+            expect(await server.statement(query), JSON.stringify(query)).toEqual(await reference.statement(query))
+          }
+        }
+      }
+    }
+    // Gamma: a bill with a credit note, a reversed payment and a cancelled bill, all on the statement.
+    const gamma = await server.statement({ customer: shops.gamma, company: '', from: '', to: '', offset: 0, limit: 50 })
+    expect(gamma.rows.map((line) => [line.kind, line.debit, line.credit, line.struck])).toEqual([
+      ['bill', 70_000, 0, false], ['bill', 20_000, 0, true], ['creditNote', 0, 10_000, false], ['payment', 0, 5_000, true],
+      ['billCancelled', 0, 20_000, false], ['reversal', 5_000, 0, false],
+    ])
+    expect([gamma.closing, gamma.uncleared]).toEqual([60_000, false])
+    // Beta: the returned cheque adds its amount back; the cheque presented again is not cleared yet.
+    const beta = await server.statement({ customer: shops.beta, company: 'Raigam', from: '', to: '', offset: 0, limit: 50 })
+    expect(beta.rows.map((line) => line.kind)).toEqual(['bill', 'payment', 'payment', 'returned'])
+    expect([beta.closing, beta.uncleared]).toEqual([0, true])
   })
 
   it('tells the new bill form its reference, and only staff can ask', async () => {

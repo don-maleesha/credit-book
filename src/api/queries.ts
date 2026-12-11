@@ -1,5 +1,6 @@
 import type { Customer, Ledger } from '../domain/model'
-import { reportRows, type AuditPage, type CompanySummary, type Queries } from '../domain/queries'
+import type { AuditPage, CompanySummary, Queries } from '../domain/queries'
+import type { StatementPage } from '../domain/statement'
 import { client } from './client'
 import type { ServerPayment, Snapshot } from './dashboard'
 import { billFromRow, ledgerFromSnapshot, paymentFromServer, type ServerBillRow } from './mapping'
@@ -49,9 +50,18 @@ export function serverQueries(call: Rpc, customers: Customer[], today: string): 
       }) as ServerCustomerList
       return { total: data.total, rows: data.rows.map((row) => ({ id: String(row.id), out: row.outstanding, overdue: row.overdue, all: row.all, oldest: row.oldest })) }
     },
-    async ageing(company) {
-      const rows = await call('credit_book_ageing', { company_name: company }) as { customerId: number; buckets: number[] }[]
-      return rows.map((row) => ({ customer: String(row.customerId), buckets: row.buckets }))
+    async ageing(query) {
+      const data = await call('credit_book_ageing_page', { company_name: query.company, page_size: query.limit, page_offset: query.offset }) as
+        { count: number; totals: number[]; rows: { customerId: number; buckets: number[] }[] }
+      return { count: data.count, totals: data.totals, rows: data.rows.map((row) => ({ customer: String(row.customerId), buckets: row.buckets })) }
+    },
+    async statement(query) {
+      // Shops known only by name (bills entered before shops were registered) have no records of their own.
+      if (!/^\d+$/.test(query.customer)) return { count: 0, opening: 0, closing: 0, uncleared: false, rows: [] }
+      return await call('credit_book_statement', {
+        shop_id: Number(query.customer), company_name: query.company, date_from: query.from || null, date_to: query.to || null,
+        page_size: query.limit, page_offset: query.offset,
+      }) as StatementPage
     },
     async cheques(query) {
       const data = await call('credit_book_cheque_list', {
@@ -61,8 +71,8 @@ export function serverQueries(call: Rpc, customers: Customer[], today: string): 
       return { counts, amount: data.amount, rows: data.rows.map((payment) => paymentFromServer(payment)) }
     },
     async collections(query) {
-      const data = await call('credit_book_collections', {
-        company_name: query.company, date_from: query.from || null, date_to: query.to || null, row_limit: reportRows,
+      const data = await call('credit_book_collections_page', {
+        company_name: query.company, date_from: query.from || null, date_to: query.to || null, page_size: query.limit, page_offset: query.offset,
       }) as { totals: { company: string; method: 'cash' | 'cheque'; count: number; amount: number }[]; count: number; rows: ServerPayment[] }
       return {
         totals: data.totals.map((total) => ({ ...total, method: total.method === 'cash' ? 'Cash' as const : 'Cheque' as const })),
@@ -71,8 +81,10 @@ export function serverQueries(call: Rpc, customers: Customer[], today: string): 
       }
     },
     async bankRun(query) {
-      const rows = await call('credit_book_bank_run', { company_name: query.company, up_to: query.upTo || null }) as ServerPayment[]
-      return rows.map((payment) => paymentFromServer(payment))
+      const data = await call('credit_book_bank_run_page', {
+        company_name: query.company, up_to: query.upTo || null, page_size: query.limit, page_offset: query.offset,
+      }) as { count: number; amount: number; rows: ServerPayment[] }
+      return { count: data.count, amount: data.amount, rows: data.rows.map((payment) => paymentFromServer(payment)) }
     },
     async auditLog(query) {
       return await call('credit_book_audit_log', {
