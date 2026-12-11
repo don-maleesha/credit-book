@@ -320,6 +320,10 @@ Since `202612110001` each screen asks only for what it shows. The app loads the 
 | `credit_book_customer(int)` | 19 ms | 58 KB | one shop, its statement, and the payment and bill forms |
 | `credit_book_customer_list()` | 0.3 to 0.45 s | 4 KB | Customers |
 | `credit_book_ageing()` | 0.3 s | 3 KB | Ageing report |
+| `credit_book_ageing_page()` | 0.3 s | 1 KB a page | Ageing report, a page at a time (11 Dec 2026); 0.26 s for every row when printing |
+| `credit_book_collections_page()` | 6 ms for a month, 0.21 s for five years | 3 KB a page | Collections report |
+| `credit_book_bank_run_page()` | 3 ms | 3 KB a page | Bank run list |
+| `credit_book_statement()` | 8 to 18 ms; 13 ms for every line when printing | 3 KB a page | a shop's statement |
 | `credit_book_cheque_list()` | 50 to 60 ms | up to 23 KB | Cheques |
 | `credit_book_cheque_lookup(...)` | 3 ms | 0.5 KB | duplicate-cheque check |
 | `record_payment`, `add_credit_note`, `correct_bill` | 5 to 120 ms | | saving |

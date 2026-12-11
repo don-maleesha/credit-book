@@ -50,7 +50,7 @@ a{color:var(--accent)}
 .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
 .page-head p{margin:4px 0 0;color:var(--muted)}
 .crumb{font-size:.82rem;color:var(--muted);margin-bottom:6px}
-.crumb a{text-decoration:none}
+.crumb a{text-decoration:underline;text-underline-offset:2px}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600;white-space:nowrap;color:var(--fg);text-decoration:none}
 .btn:hover{border-color:var(--muted)}

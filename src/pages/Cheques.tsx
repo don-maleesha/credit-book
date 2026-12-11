@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router'
-import { Co, DateText, Pager, Pill, Waiting } from '../components/ui'
+import { Co, DateText, Pager, Pill, TableWrap, Waiting } from '../components/ui'
 import { formatMoney, formatShortDate } from '../domain/format'
 import { en } from '../i18n/en'
 import { daysBetween, type Payment } from '../domain/model'
@@ -39,7 +39,7 @@ export function Cheques() {
         <span className="tag" style={{ marginLeft: 'auto' }}>{t.inView(formatMoney(data?.amount ?? 0))}</span>
         {chequeTab === 'Received' && <Link to="/bank-run" className="btn sm">{en.bankRun.link}</Link>}
       </div>
-      {!data ? <Waiting error={result.error} retry={result.retry} /> : list.length ? <><Pager offset={offset} limit={limit} total={data.counts[chequeTab]} onChange={setOffset} top /><div className="tbl-wrap"><table>
+      {!data ? <Waiting error={result.error} retry={result.retry} /> : list.length ? <><Pager offset={offset} limit={limit} total={data.counts[chequeTab]} onChange={setOffset} top /><TableWrap><table>
         <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.customer}</th><th>{c.company}</th><th>{c.bills}</th><th className="r">{c.amount}</th><th>{c.status}</th><th /></tr></thead>
         <tbody>{list.map((payment) => {
           const cheque = payment.cheque!
@@ -57,7 +57,7 @@ export function Cheques() {
             <td className="r"><ChequeActions payment={payment} /></td>
           </tr>
         })}</tbody>
-      </table></div>
+      </table></TableWrap>
       <Pager offset={offset} limit={limit} total={data.counts[chequeTab]} onChange={setOffset} /></> : <div className="empty">{t.empty}</div>}
     </section>
   </>

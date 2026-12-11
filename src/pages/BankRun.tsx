@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Co, DateText, Pager, Waiting } from '../components/ui'
+import { Co, DateText, Pager, TableWrap, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
 import type { Payment } from '../domain/model'
 import { reportRows } from '../domain/queries'
@@ -54,7 +54,7 @@ export function BankRun() {
           <input type="date" value={upTo} onChange={(event) => setUpTo(event.target.value)} /></label>
         {result.data && <span className="tag" style={{ marginLeft: 'auto' }}>{t.total(count, formatMoney(total))}</span>}
       </div>
-      {!result.data ? <Waiting error={result.error} retry={result.retry} /> : count === 0 ? <div className="empty">{t.empty}</div> : <>{pager(true)}<div className="tbl-wrap"><table>
+      {!result.data ? <Waiting error={result.error} retry={result.retry} /> : count === 0 ? <div className="empty">{t.empty}</div> : <>{pager(true)}<TableWrap><table>
         <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.bank}</th><th>{c.shop}</th><th>{c.company}</th><th>{c.receipt}</th><th className="r">{c.amount}</th></tr></thead>
         <tbody>{list.map((payment, index) => {
           const cheque = payment.cheque!
@@ -70,7 +70,7 @@ export function BankRun() {
           </tr>
         })}</tbody>
         <tfoot><tr><td colSpan={6}>{t.total(count, '')}</td><td className="r">{formatMoney(total)}</td></tr></tfoot>
-      </table></div>{pager()}</>}
+      </table></TableWrap>{pager()}</>}
     </section>
   </>
 }

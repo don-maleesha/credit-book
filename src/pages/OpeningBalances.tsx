@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Modal, usePagedRows } from '../components/ui'
+import { Modal, TableWrap, usePagedRows } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../domain/format'
 import { checkOpening, openingLookups, openingTemplate, type OpeningCheck, type Problem } from '../domain/opening'
@@ -82,9 +82,9 @@ export function OpeningBalances() {
             <li>{t.summary.cheques(totals.cheques, formatMoney(totals.chequeAmount))}</li>
           </ul>
           {check.problems.length
-            ? <><p className="import-state bad" role="alert">{t.problems(check.problems.length)}</p><Problems list={check.problems} reset={file.name + '|problems'} /></>
+            ? <><p className="import-state bad" role="alert">{t.problems(check.problems.length)}</p><Problems list={check.problems} reset={file.name + '|problems'} name={t.problems(check.problems.length)} /></>
             : <p className="import-state ok" role="status">{t.noProblems}</p>}
-          {check.notes.length > 0 && <><h3 className="import-h">{t.notesTitle}</h3><Problems list={check.notes} reset={file.name + '|notes'} /></>}
+          {check.notes.length > 0 && <><h3 className="import-h">{t.notesTitle}</h3><Problems list={check.notes} reset={file.name + '|notes'} name={t.notesTitle} /></>}
           {!check.problems.length && <Rows check={check} reset={file.name} />}
         </div>}
     </section>}
@@ -100,37 +100,37 @@ export function OpeningBalances() {
   </>
 }
 
-function Problems({ list, reset }: { list: Problem[]; reset: string }) {
+function Problems({ list, reset, name }: { list: Problem[]; reset: string; name: string }) {
   const p = t.columnsProblem
-  const paged = usePagedRows(list.length, reset)
-  return <>{paged.pagerTop}<div className="tbl-wrap"><table>
+  const paged = usePagedRows(list.length, reset, name)
+  return <>{paged.pagerTop}<TableWrap><table>
     <thead><tr><th>{p.sheet}</th><th className="r">{p.row}</th><th>{p.problem}</th></tr></thead>
     <tbody>{list.map((item, index) => <tr key={index} className={paged.rowClass(index)}><td>{item.sheet || en.common.none}</td><td className="r mono">{item.row || en.common.none}</td><td className="wrap">{item.message}</td></tr>)}</tbody>
-  </table></div>{paged.pager}</>
+  </table></TableWrap>{paged.pager}</>
 }
 
 /** What will be saved, sheet by sheet. */
 function Rows({ check, reset }: { check: OpeningCheck; reset: string }) {
   const { shops, bills, cheques } = check.plan
-  const shopPage = usePagedRows(shops.length, reset)
-  const billPage = usePagedRows(bills.length, reset)
-  const chequePage = usePagedRows(cheques.length, reset)
+  const shopPage = usePagedRows(shops.length, reset, t.sheets.shops)
+  const billPage = usePagedRows(bills.length, reset, t.sheets.bills)
+  const chequePage = usePagedRows(cheques.length, reset, t.sheets.cheques)
   return <>
-    {shops.length > 0 && <><h3 className="import-h">{t.sheets.shops}</h3>{shopPage.pagerTop}<div className="tbl-wrap"><table>
+    {shops.length > 0 && <><h3 className="import-h">{t.sheets.shops}</h3>{shopPage.pagerTop}<TableWrap><table>
       <thead><tr><th>{c.shop}</th><th>{c.town}</th><th>{c.companies}</th><th className="r">{c.limit}</th><th className="r">{c.days}</th></tr></thead>
       <tbody>{shops.map((row, index) => <tr key={row.row} className={shopPage.rowClass(index)}><td>{row.name}</td><td>{row.town}</td><td>{row.companies.join(', ')}</td>
         <td className="r mono">{row.limit ? formatMoney(row.limit) : en.common.none}</td><td className="r mono">{row.days}</td></tr>)}</tbody>
-    </table></div>{shopPage.pager}</>}
-    {bills.length > 0 && <><h3 className="import-h">{t.sheets.bills}</h3>{billPage.pagerTop}<div className="tbl-wrap"><table>
+    </table></TableWrap>{shopPage.pager}</>}
+    {bills.length > 0 && <><h3 className="import-h">{t.sheets.bills}</h3>{billPage.pagerTop}<TableWrap><table>
       <thead><tr><th>{c.billNo}</th><th>{c.shop}</th><th>{c.company}</th><th>{c.billDate}</th><th className="r">{c.amount}</th><th className="r">{c.paid}</th></tr></thead>
       <tbody>{bills.map((row, index) => <tr key={row.row} className={billPage.rowClass(index)}><td className="mono">{row.no}</td><td>{row.shop}<span className="sub">{row.town}</span></td><td>{row.company}</td>
         <td>{formatDate(row.date)}</td><td className="r mono">{formatMoney(row.amount)}</td><td className="r mono">{row.paid ? formatMoney(row.paid) : en.common.none}</td></tr>)}</tbody>
-    </table></div>{billPage.pager}</>}
-    {cheques.length > 0 && <><h3 className="import-h">{t.sheets.cheques}</h3>{chequePage.pagerTop}<div className="tbl-wrap"><table>
+    </table></TableWrap>{billPage.pager}</>}
+    {cheques.length > 0 && <><h3 className="import-h">{t.sheets.cheques}</h3>{chequePage.pagerTop}<TableWrap><table>
       <thead><tr><th>{c.chequeNo}</th><th>{c.bank}</th><th>{c.shop}</th><th>{c.chequeDate}</th><th>{c.status}</th><th>{c.forBills}</th><th className="r">{c.amount}</th></tr></thead>
       <tbody>{cheques.map((row, index) => <tr key={row.row} className={chequePage.rowClass(index)}><td className="mono">{row.no}</td><td>{row.bank}</td><td>{row.shop}<span className="sub">{row.town}</span></td>
         <td>{formatDate(row.date)}</td><td>{row.status === 'deposited' ? en.cheques.tabs.Deposited : en.cheques.tabs.Received}</td>
         <td>{row.bills.join(', ')}</td><td className="r mono">{formatMoney(row.amount)}</td></tr>)}</tbody>
-    </table></div>{chequePage.pager}</>}
+    </table></TableWrap>{chequePage.pager}</>}
   </>
 }

@@ -1,10 +1,42 @@
 # Credit Book
 
-React, TypeScript and Vite for the frontend. Supabase handles PostgreSQL and staff authentication. The collections dashboard has a company filter, calculated bill balances, shop and bill entry, and a cash payment form.
+Credit tracking for a distributor: shops, bills, cash and cheque payments, credit notes, cheques through the bank, reports, an audit log and an opening-balance import. React, TypeScript and Vite in the browser; Supabase (PostgreSQL and sign-in) behind it.
 
-## Run locally
+## Quick start
 
-You need Node.js 22.12 or newer in the Node 22 line (`nvm use` reads `.nvmrc`) and Docker for the local database.
+You need Node.js 22.12 or newer in the Node 22 line (`nvm use` reads `.nvmrc`) and Docker, running.
+
+```sh
+nvm use
+npm run setup
+npm run dev
+```
+
+`npm run setup` installs the packages, starts the local database, applies the migrations, asks for an email and password for your owner account and writes `.env.local`. Then `npm run dev` opens the app at http://localhost:5173, already signed in. The tables start empty: add your own companies, shops and bills, or import opening balances in Settings.
+
+Running `npm run setup` again is safe: it applies only new migrations, never wipes data, and leaves an existing `.env.local` and account alone.
+
+## How the code is organised
+
+A screen asks a question or saves a change; the answer comes from a function in the database, which holds the business rules.
+
+| Folder | What is in it |
+|---|---|
+| `src/pages`, `src/forms` | The screens and the pop-up forms |
+| `src/components` | Pieces every screen shares: the pager, tables, pills, modals, toasts |
+| `src/store` | The one object screens call to save (`store.recordPayment(...)`) and `useQuery` to read a page of data |
+| `src/api` | The calls to the database functions (`client.rpc('record_payment', ...)`), and `mapping.ts`, which turns database rows into the app's types |
+| `src/domain` | The app's types and rules in plain TypeScript: money and dates, the ledger, report reference versions used by test mode |
+| `src/i18n/en.ts` | Every word on screen |
+| `src/styles` | Colours (`tokens.css`) and layout (`base.css`) |
+| `supabase/migrations` | The tables and the database functions, one file per change, applied in name order |
+| `docs` | The SRS, the design spec, the prototype and the database design |
+
+Tests sit next to the code they check (`*.test.ts`); `*.database.test.ts` run the real migrations in an in-memory PostgreSQL (PGlite), so `npm test` needs no Docker.
+
+## Setting up by hand
+
+These are the steps `npm run setup` does for you.
 
 1. Install and check:
 
@@ -79,7 +111,7 @@ Use a separate branch for each change and merge through pull requests. Extend th
 
 ## Before handling live balances
 
-This slice records and allocates cash payments, with a receipt number and staff attribution. Company administration, shop editing and blacklisting, and cheque entry and transitions are pending. Statements print for a date range, and the Ageing, Collections and Bank run reports print and export to Excel. The owner can view the audit log and import opening balances from an Excel template (Settings). Each screen asks the database only for what it shows, and lists show 10 rows at a time by default (25, 50 or 100 to choose), so screens stay under 2 seconds with five years of data (NFR-1; timings in [docs/database-design.md](docs/database-design.md)).
+Staff record bills, cash and cheque payments (with receipt numbers and staff attribution), credit notes and cheque steps; the owner manages companies, banks, credit terms and the blacklist. The Users screen (staff accounts and roles) and the final sign-in work are the last step still to build: until then, add staff in Supabase as in "Setting up by hand". Statements print for a date range, and the Ageing, Collections and Bank run reports print and export to Excel. The owner can view the audit log and import opening balances from an Excel template (Settings). Each screen asks the database only for what it shows, and lists show 10 rows at a time by default (25, 50 or 100 to choose), so screens stay under 2 seconds with five years of data (NFR-1; timings in [docs/database-design.md](docs/database-design.md)).
 
 Cash payments that exceed the selected open balances are rejected while the advance-credit rule is open. Enter original bill dates when importing opening bills. Existing records without a bill date use the due date as a fallback for allocation order. Existing bills with free-text shop names remain visible and payable. Link them to a verified shop record before using their balances for credit-limit previews.
 

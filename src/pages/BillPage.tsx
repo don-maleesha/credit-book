@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { DateText, Pill, Waiting } from '../components/ui'
+import { DateText, Pill, TableWrap, Waiting } from '../components/ui'
 import { CancelCreditNoteForm, CorrectBillForm, CreditNoteForm, describeChanges } from '../forms/BillForms'
 import { CancelBillForm, ReversePaymentForm } from '../forms/ConfirmForms'
 import { formatDate, formatMoney } from '../domain/format'
@@ -99,7 +99,7 @@ export function BillPage() {
       </div></section>
     </div>
     <section className="panel"><div className="panel-h"><h2>{t.payments}</h2></div>
-      {bill.pays.length ? <div className="tbl-wrap"><table>
+      {bill.pays.length ? <TableWrap><table>
         <thead><tr><th>{t.columns.on}</th><th>{t.columns.method}</th><th>{t.columns.reference}</th><th className="r">{t.columns.amount}</th><th>{t.columns.status}</th><th /></tr></thead>
         <tbody>{bill.pays.map(({ p, amount }, index) => <tr key={p.id + index} className={p.reversed ? 'struck' : undefined}>
           <td>{p.opening ? <span className="tag">{en.payment.openingNote}</span> : <DateText value={p.date} />}</td>
@@ -114,10 +114,10 @@ export function BillPage() {
               <button type="button" className="btn sm danger" aria-label={en.reverse.label(p.id)} onClick={() => setReversing(p)}>{en.reverse.action}</button>}
           </span></td>
         </tr>)}</tbody>
-      </table></div> : <div className="empty">{t.nothingYet}</div>}
+      </table></TableWrap> : <div className="empty">{t.nothingYet}</div>}
     </section>
     {bill.notes.length > 0 && <section className="panel" style={{ marginTop: 16 }}><div className="panel-h"><h2>{t.creditNotes}</h2></div>
-      <div className="tbl-wrap"><table>
+      <TableWrap><table>
         <thead><tr><th>{t.noteColumns.date}</th><th>{t.noteColumns.reference}</th><th>{t.noteColumns.reason}</th><th className="r">{t.noteColumns.amount}</th><th>{t.noteColumns.status}</th><th /></tr></thead>
         <tbody>{bill.notes.map((note) => <tr key={note.id} className={note.cancelled ? 'struck' : undefined}>
           <td><DateText value={note.date} /></td>
@@ -128,7 +128,7 @@ export function BillPage() {
           <td className="r">{store.user.isOwner && !note.cancelled &&
             <button type="button" className="btn sm danger" aria-label={t.cancelNoteLabel(note.id)} onClick={() => setOpen(note)}>{t.cancelNote}</button>}</td>
         </tr>)}</tbody>
-      </table></div>
+      </table></TableWrap>
     </section>}
     {open === 'correct' && <CorrectBillForm bill={bill} onClose={() => setOpen(null)} />}
     {open === 'note' && <CreditNoteForm bill={bill} onClose={() => setOpen(null)} />}
