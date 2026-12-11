@@ -290,6 +290,16 @@ td.zero{color:var(--muted)}
 .sign-in .brand{padding:0}
 .sign-in .error{color:var(--bad);margin:0;font-weight:500}
 
+/* Opening-balance import (FR-47) and the audit log (FR-46). */
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.import-totals{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-weight:500}
+.import-state{margin:0 0 10px;font-weight:600}
+.import-state.bad{color:var(--bad)}
+.import-state.ok{color:var(--ok)}
+.import-h{margin:18px 0 8px;font-size:.95rem}
+td.changes span{display:block;font-size:.84rem}
+td.changes .reason{color:var(--muted);font-style:italic}
+
 /* Reports (FR-40 to FR-42): tabs under the one Reports menu item, and lines shown only on paper. */
 .report-tabs{margin-bottom:14px}
 .print-only{display:none}

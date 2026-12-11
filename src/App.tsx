@@ -6,7 +6,9 @@ import { useToast } from './components/Toast'
 import { en } from './i18n/en'
 import { sriLankaDate } from './domain/ledger'
 import { Ageing } from './pages/Ageing'
+import { AuditLog } from './pages/AuditLog'
 import { BankRun } from './pages/BankRun'
+import { OpeningBalances } from './pages/OpeningBalances'
 import { Collections } from './pages/Collections'
 import { BillPage } from './pages/BillPage'
 import { Bills } from './pages/Bills'
@@ -24,7 +26,7 @@ import { usePulse } from './store/pulse'
 import {
   addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   recordPayment, reversePayment, rpc, serverQueries, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
-  undoChequeStatus, updateBank, updateCompany, updateCustomer,
+  importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer,
 } from './api'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
@@ -51,6 +53,8 @@ function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void 
             <Route path="collections" element={<Collections />} />
             <Route path="bank-run" element={<BankRun />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="settings/opening" element={<OpeningBalances />} />
+            <Route path="settings/audit" element={<AuditLog />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
@@ -166,6 +170,11 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
         async update(id, name, prefix) { await updateCompany(Number(id), name, prefix); await refresh() },
         async reorder(ids) { await setCompanyOrder(ids.map(Number)); await refresh() },
         async setActive(id, active) { await setCompanyActive(Number(id), active); await refresh() },
+      },
+      async importOpening(fileName, plan) {
+        const result = await importOpening(fileName, plan)
+        await refresh()
+        return result
       },
       bankAdmin: {
         async list() { return (await loadBanks()).map((bank) => ({ ...bank, id: String(bank.id) })) },

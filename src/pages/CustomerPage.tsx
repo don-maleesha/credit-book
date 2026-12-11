@@ -56,8 +56,10 @@ export function CustomerPage() {
     const numbers = payment.alloc.map((item) => billLink(item.bill)).join(', ')
     const cheque = payment.cheque
     rows.push({
-      d: payment.date, step: 1, ref: cheque ? t.chequeRef(cheque.no) : payment.id,
-      desc: <>{cheque ? t.chequeLine(cheque.bank, numbers) : t.cashLine(numbers)}
+      // FR-47: an opening payment has no date of its own; it sits under the bill it was paid on.
+      d: payment.opening ? ledger.bills.find((bill) => bill.ref === payment.alloc[0]?.bill)?.date ?? null : payment.date,
+      step: 1, ref: cheque ? t.chequeRef(cheque.no) : payment.id,
+      desc: <>{cheque ? t.chequeLine(cheque.bank, numbers) : payment.opening ? t.openingLine(numbers) : t.cashLine(numbers)}
         {cheque && !payment.reversed && cheque.status !== 'Cleared' && cheque.status !== 'Bounced' && <> <span className="tag warn">{t.notYetCleared}</span></>}</>,
       dr: 0, cr: payment.amount, struck: Boolean(payment.reversed),
     })

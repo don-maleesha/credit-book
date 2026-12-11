@@ -1,5 +1,5 @@
 import type { Customer, Ledger } from '../domain/model'
-import { reportRows, type CompanySummary, type Queries } from '../domain/queries'
+import { reportRows, type AuditPage, type CompanySummary, type Queries } from '../domain/queries'
 import { client } from './client'
 import type { ServerPayment, Snapshot } from './dashboard'
 import { billFromRow, ledgerFromSnapshot, paymentFromServer, type ServerBillRow } from './mapping'
@@ -73,6 +73,17 @@ export function serverQueries(call: Rpc, customers: Customer[], today: string): 
     async bankRun(query) {
       const rows = await call('credit_book_bank_run', { company_name: query.company, up_to: query.upTo || null }) as ServerPayment[]
       return rows.map((payment) => paymentFromServer(payment))
+    },
+    async auditLog(query) {
+      return await call('credit_book_audit_log', {
+        entity_name: query.entity, record_text: query.record.trim(), user_filter: query.user || null,
+        date_from: query.from || null, date_to: query.to || null, page_size: query.limit, page_offset: query.offset,
+      }) as AuditPage
+    },
+    async billNumbers(lookups) {
+      if (!lookups.length) return []
+      const rows = await call('credit_book_bill_numbers', { lookups }) as { company: string; no: string; reference: string; customerId: number; balance: number }[]
+      return rows.map((row) => ({ company: row.company, no: row.no, reference: row.reference, customer: String(row.customerId), balance: row.balance }))
     },
     async chequeLookup(no, bank) {
       const rows = await call('credit_book_cheque_lookup', { cheque_no: no, bank_name: bank }) as ServerPayment[]

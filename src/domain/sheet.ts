@@ -1,9 +1,11 @@
-// FR-41, FR-43: a plain Excel workbook (.xlsx) with one sheet, built here so the app needs no
+// FR-41, FR-43, FR-47: a plain Excel workbook (.xlsx), built here so the app needs no
 // spreadsheet library. An .xlsx file is a zip of a few XML files; this writes them uncompressed.
 // Text cells are inline strings; money is a number with two decimals; a bold header row.
 
 /** A cell: text, or money in cents (shown as rupees with two decimals). */
 export type Cell = string | { cents: number }
+/** One sheet. text: columns formatted as text, so Excel keeps what is typed (leading zeros, numbers like 1-2). */
+export type Sheet = { name: string; rows: Cell[][]; text?: number[]; widths?: number[] }
 
 const encoder = new TextEncoder()
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -16,7 +18,7 @@ function column(index: number) {
   return name
 }
 
-function sheetXml(rows: Cell[][]) {
+function sheetXml({ rows, text = [], widths: fixed = [] }: Sheet) {
   const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => {
     const ref = column(c) + (r + 1)
     if (typeof cell === 'string') return `<c r="${ref}" t="inlineStr"${r === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${escape(cell)}</t></is></c>`
@@ -24,7 +26,8 @@ function sheetXml(rows: Cell[][]) {
   }).join('')}</row>`).join('')
   const widths = (rows[0] ?? []).map((_, c) => {
     const longest = Math.max(...rows.map((row) => { const cell = row[c]; return typeof cell === 'string' ? cell.length : 14 }))
-    return `<col min="${c + 1}" max="${c + 1}" width="${Math.min(Math.max(longest + 2, 10), 60)}" customWidth="1"/>`
+    const width = fixed[c] ?? Math.min(Math.max(longest + 2, 10), 60)
+    return `<col min="${c + 1}" max="${c + 1}" width="${width}" customWidth="1"${text.includes(c) ? ' style="3"' : ''}/>`
   }).join('')
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -32,15 +35,16 @@ function sheetXml(rows: Cell[][]) {
     + (widths ? `<cols>${widths}</cols>` : '') + `<sheetData>${body}</sheetData></worksheet>`
 }
 
-function files(sheetName: string, rows: Cell[][]): [string, string][] {
-  const name = escape(sheetName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1')
+const sheetName = (name: string) => escape(name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet1')
+
+function files(sheets: Sheet[]): [string, string][] {
   return [
     ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       + '<Default Extension="xml" ContentType="application/xml"/>'
       + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-      + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      + sheets.map((_, n) => `<Override PartName="/xl/worksheets/sheet${n + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')
       + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
       + '</Types>'],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -49,11 +53,11 @@ function files(sheetName: string, rows: Cell[][]): [string, string][] {
       + '</Relationships>'],
     ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      + `<sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+      + `<sheets>${sheets.map((sheet, n) => `<sheet name="${sheetName(sheet.name)}" sheetId="${n + 1}" r:id="rId${n + 1}"/>`).join('')}</sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-      + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      + sheets.map((_, n) => `<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${n + 1}.xml"/>`).join('')
+      + `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
       + '</Relationships>'],
     ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -61,12 +65,13 @@ function files(sheetName: string, rows: Cell[][]): [string, string][] {
       + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
       + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
       + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-      // 0: plain, 1: bold header, 2: money (#,##0.00).
-      + '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+      // 0: plain, 1: bold header, 2: money (#,##0.00), 3: text (@).
+      + '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
       + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-      + '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+      + '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+      + '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
       + '</styleSheet>'],
-    ['xl/worksheets/sheet1.xml', sheetXml(rows)],
+    ...sheets.map((sheet, n): [string, string] => [`xl/worksheets/sheet${n + 1}.xml`, sheetXml(sheet)]),
   ]
 }
 
@@ -126,14 +131,23 @@ function zip(entries: [string, string][]) {
   return out
 }
 
-/** The workbook's bytes: the first row is the header. */
-export function workbook(sheetName: string, rows: Cell[][]) {
-  return zip(files(sheetName, rows))
+/** The workbook's bytes, one sheet per entry: the first row of each is the header. */
+export function workbookOf(sheets: Sheet[]) {
+  return zip(files(sheets))
+}
+
+/** A workbook with one sheet. */
+export function workbook(name: string, rows: Cell[][]) {
+  return workbookOf([{ name, rows }])
 }
 
 /** Saves the workbook through the browser's download. */
-export function downloadWorkbook(fileName: string, sheetName: string, rows: Cell[][]) {
-  const blob = new Blob([workbook(sheetName, rows)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+export function downloadWorkbook(fileName: string, name: string, rows: Cell[][]) {
+  downloadSheets(fileName, [{ name, rows }])
+}
+
+export function downloadSheets(fileName: string, sheets: Sheet[]) {
+  const blob = new Blob([workbookOf(sheets)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   const url = URL.createObjectURL(blob)
   const link = Object.assign(document.createElement('a'), { href: url, download: fileName })
   document.body.append(link)

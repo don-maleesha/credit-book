@@ -181,7 +181,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
 **Left menu.** It is sticky, 16px from the top. From top to bottom:
 
 1. **Brand.** A 34px square with radius 9px in `--accent`, holding "CB" in white Manrope 800. Next to it, "Credit Book" in Manrope 1.05rem, with the distributor name and town below in 12px `--muted`.
-2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Reports. Reports holds three pages as tabs (Ageing, Collections, Bank run list), so adding reports does not lengthen the menu. The owner also sees a sixth, **Settings** (companies and banks now; users and the audit log later). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
+2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Reports. Reports holds three pages as tabs (Ageing, Collections, Bank run list), so adding reports does not lengthen the menu. The owner also sees a sixth, **Settings**, with tabs: Companies and banks, Opening balances, Audit log (users join in the last step). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
    - Each item has an 18px line icon (stroke 1.8, `--muted`) and a text label.
    - Item padding is 9px × 10px with radius 8px. Below 760px the item is at least 44px tall.
    - Hover: `--surface-2` background.
@@ -415,6 +415,21 @@ Three pages under the one Reports menu item, with chip tabs at the top: Ageing, 
   - A totals row sits in the footer.
   - Shops with the most money 31 days or more late come first.
   - Clicking a row opens the customer.
+
+### 7.10 Settings (owner only)
+
+Chip tabs at the top, as on Reports: **Companies and banks**, **Opening balances**, **Audit log**.
+
+**Opening balances** (FR-47), for go-live:
+- **Download template** gives an Excel workbook with a "How to fill" sheet and three sheets with their headings in row 1: Shops, Bills (open bills, with "Already paid (Rs)"), Cheques (In hand or Deposited, with "For bills"). Cheque number and bill number columns are formatted as text so Excel keeps leading zeros.
+- **Upload filled template** reads the file in the browser and shows a **preview**: the totals (new shops, open bills and their amount, already paid, cheques), then either "N problems to fix before importing" with a Sheet / Row / Problem table, or "No problems found" with the rows to be saved, sheet by sheet. Notes that are not problems (a shop already in Credit Book, a cheque worth more than its bills) are listed under "For your information".
+- **Import** is shown only when there are no problems, and asks to confirm (UX-9). The whole file is saved in one go or not at all.
+- What was already paid on a bill becomes an **Opening balance** payment (`OB-000123`). It has no received date, sits under its bill on the statement as "Paid before Credit Book on {bill}", and is left out of Collections.
+
+**Audit log** (FR-46): every change, newest first, 50 per page.
+- Filters: a search box (reference, printed bill number or shop name), kind of record, user, From and To.
+- Columns: When (date, time underneath), User (email, or System), Record (kind and reference; bills and shops link to their page), Action (Added, Changed, Corrected, Cancelled, Reversed, Imported, Deposited, Cleared, Bounced), Changes (one line per field: "amount: Rs 100.00 → Rs 90.00", and the reason in italics).
+- Nothing on this page can change the log (NFR-6). Test mode keeps no log and says so.
 
 ---
 

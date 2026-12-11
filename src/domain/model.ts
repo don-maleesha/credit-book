@@ -48,6 +48,8 @@ export type Payment = {
   cheque?: Cheque
   /** FR-35: reversed by the owner. The payment stays visible, struck through, and no longer counts. */
   reversed?: { reason: string; on: string }
+  /** FR-47: paid on the bill before Credit Book (OB-000123). It has no date and is not counted in Collections. */
+  opening?: true
 }
 
 export type BillRecord = {

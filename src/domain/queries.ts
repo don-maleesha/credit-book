@@ -1,6 +1,7 @@
 // NFR-1: what each screen asks for. The database answers with one page or one shop at a time
 // (supabase/migrations/202612110001_page_queries.sql). ledgerQueries works out the same answers
 // from a whole ledger: test mode uses it, and the database tests check the functions against it.
+import type { ExistingBill } from './opening'
 import { customerStats, daysBetween, inCompany, type Bill, type BillFilter, type BillStatus, type ChequeTab, type Ledger, type Payment } from './model'
 
 export const pageSize = 50
@@ -48,6 +49,14 @@ export type CollectionsReport = {
 /** FR-42: cheques in hand whose date has come by upTo. */
 export type BankRunQuery = { company: string; upTo: string }
 
+/** FR-46: the audit log, newest first. record matches a reference, a printed bill number or a shop name. */
+export type AuditQuery = { entity: string; record: string; user: string; from: string; to: string; offset: number; limit: number }
+export type AuditEntry = {
+  id: number; at: string; user: string | null; entity: string; entityId: string; action: string
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; reason: string | null
+}
+export type AuditPage = { count: number; rows: AuditEntry[]; users: { id: string; email: string }[] }
+
 export type Queries = {
   summary(): Promise<CompanySummary[]>
   bills(query: BillQuery): Promise<BillList>
@@ -62,6 +71,10 @@ export type Queries = {
   chequeLookup(no: string, bank: string): Promise<Payment[]>
   collections(query: CollectionsQuery): Promise<CollectionsReport>
   bankRun(query: BankRunQuery): Promise<Payment[]>
+  /** Owner only. null in test mode, which keeps no audit log. */
+  auditLog(query: AuditQuery): Promise<AuditPage | null>
+  /** FR-47: which of these printed bill numbers are already in Credit Book. */
+  billNumbers(lookups: { company: string; no: string }[]): Promise<ExistingBill[]>
 }
 
 const emptySummary = (company: string): CompanySummary => ({
@@ -237,6 +250,15 @@ export function ledgerQueries(ledger: Ledger, today: string): Queries {
       return payments.filter((payment) => payment.cheque?.status === 'Received' && !payment.reversed && inCompany(query.company)(payment)
         && payment.cheque.date && payment.cheque.date <= query.upTo)
         .sort((a, b) => compare(a.cheque!.date, b.cheque!.date) || compare(a.cheque!.bank, b.cheque!.bank) || compare(a.id, b.id))
+    },
+
+    async auditLog() {
+      return null
+    },
+
+    async billNumbers(lookups) {
+      return ledger.bills.filter((bill) => lookups.some((item) => item.company === bill.company && item.no === bill.no))
+        .map((bill) => ({ company: bill.company, no: bill.no, reference: bill.ref, customer: bill.customer, balance: bill.balance }))
     },
   }
 }
