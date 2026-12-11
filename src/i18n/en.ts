@@ -30,8 +30,12 @@ export const en = {
   pager: {
     label: 'Pages',
     range: (from: number, to: number, total: number) => `${from.toLocaleString('en-LK')}–${to.toLocaleString('en-LK')} of ${total.toLocaleString('en-LK')}`,
+    labelTop: 'Pages, top',
     previous: 'Previous',
     next: 'Next',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    page: (page: number) => `Page ${page}`,
     perPage: 'Rows per page',
   },
   nav: {

@@ -133,20 +133,51 @@ export function rupeesInput(cents: number) {
 }
 
 /**
- * NFR-1: lists come a page at a time. "11–20 of 1,234", rows per page, Previous and Next.
- * Hidden while the whole list fits on the smallest page.
+ * The page numbers to show, 1-based; null is a gap shown as "…". The first and last pages, and
+ * `around` pages either side of the current one, always show: 1 … 5 6 7 … 12. Near either end
+ * the run is longer instead (1 2 3 4 5 … 12), so the count of buttons stays the same.
  */
-export function Pager({ offset, limit, total, onChange }: { offset: number; limit: number; total: number; onChange: (offset: number) => void }) {
-  if (total <= pageSizes[0] && offset === 0) return null
+export function pageNumbers(current: number, count: number, around = 1): (number | null)[] {
+  const slots = around * 2 + 5
+  const run = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => from + index)
+  if (count <= slots) return run(1, count)
+  if (current <= around + 3) return [...run(1, slots - 2), null, count]
+  if (current >= count - around - 2) return [1, null, ...run(count - slots + 3, count)]
+  return [1, null, ...run(current - around, current + around), null, count]
+}
+
+/**
+ * NFR-1: lists come a page at a time. Under every list with rows: "11–20 of 1,234", rows per page,
+ * then ‹ Previous, the page numbers (the current one highlighted) and Next ›. On phones the
+ * buttons are icons, 44px square, with fewer numbers. top: a compact copy above a long page.
+ */
+export function Pager({ offset, limit, total, onChange, top }: { offset: number; limit: number; total: number; onChange: (offset: number) => void; top?: boolean }) {
+  if (total === 0) return null
+  if (top && Math.min(limit, total - offset) <= 25) return null
   const last = Math.min(offset + limit, total)
-  return <nav className="pager" aria-label={en.pager.label}>
-    <span role="status">{en.pager.range(total ? offset + 1 : 0, last, total)}</span>
-    <label className="pager-size">{en.pager.perPage}
+  const current = Math.floor(offset / limit) + 1
+  const count = Math.max(1, Math.ceil(total / limit))
+  const go = (page: number) => onChange((page - 1) * limit)
+  const numbers = (around: number, className: string) => <span className={`pager-pages ${className}`}>
+    {pageNumbers(current, count, around).map((page, index) => page === null
+      ? <span key={'gap' + index} className="pager-gap" aria-hidden="true">…</span>
+      : <button key={page} type="button" className={page === current ? 'btn sm pager-page on' : 'btn sm pager-page'}
+        aria-label={en.pager.page(page)} aria-current={page === current ? 'page' : undefined} onClick={() => go(page)}>{page}</button>)}
+  </span>
+  return <nav className={top ? 'pager pager-top' : 'pager'} aria-label={top ? en.pager.labelTop : en.pager.label}>
+    <span className="pager-count" role={top ? undefined : 'status'}>{en.pager.range(offset + 1, last, total)}</span>
+    {!top && <label className="pager-size">{en.pager.perPage}
       <select value={limit} onChange={(event) => setPageSize(Number(event.target.value))}>
         {pageSizes.map((size) => <option key={size} value={size}>{size}</option>)}
-      </select></label>
-    <button type="button" className="btn sm" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>{en.pager.previous}</button>
-    <button type="button" className="btn sm" disabled={last >= total} onClick={() => onChange(offset + limit)}>{en.pager.next}</button>
+      </select></label>}
+    <span className="pager-nav">
+      <button type="button" className="btn sm" disabled={current === 1} aria-label={en.pager.previousPage} onClick={() => go(current - 1)}>
+        <span aria-hidden="true">‹</span><span className="pager-word">{en.pager.previous}</span></button>
+      {numbers(1, 'pages-wide')}
+      {numbers(0, 'pages-narrow')}
+      <button type="button" className="btn sm" disabled={current === count} aria-label={en.pager.nextPage} onClick={() => go(current + 1)}>
+        <span className="pager-word">{en.pager.next}</span><span aria-hidden="true">›</span></button>
+    </span>
   </nav>
 }
 
@@ -167,6 +198,8 @@ export function pageOf({ offset, limit, setOffset }: ReturnType<typeof usePage>,
     rowClass: (index: number, other?: string) => [other, index >= start && index < start + limit ? '' : 'off-page'].filter(Boolean).join(' ') || undefined,
     first: start === 0,
     pager: <Pager offset={start} limit={limit} total={total} onChange={setOffset} />,
+    /** A compact copy for above the table, shown only when the page is long. */
+    pagerTop: <Pager offset={start} limit={limit} total={total} onChange={setOffset} top />,
   }
 }
 

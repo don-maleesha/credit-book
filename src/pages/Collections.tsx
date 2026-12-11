@@ -70,6 +70,7 @@ export function Collections() {
             <td className="r">{formatMoney(sum('cheque'))}</td><td className="r">{formatMoney(sum('cash') + sum('cheque'))}</td></tr></tfoot>
         </table></div>
         <p className="tag" style={{ margin: '8px 16px' }}>{t.notCounted}</p>
+        {paged.pagerTop}
         <div className="tbl-wrap"><table>
           <thead><tr><th>{c.date}</th><th>{c.receipt}</th><th>{c.shop}</th><th>{c.company}</th><th>{c.method}</th><th>{c.details}</th><th>{c.status}</th><th className="r">{c.amount}</th></tr></thead>
           <tbody>{data.rows.map((payment, index) => {

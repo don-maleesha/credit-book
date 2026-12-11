@@ -42,7 +42,7 @@ export function Ageing() {
       <div key={index} className={`bucket ${tone(value, index)}`}>
         <div className="k">{t.buckets[index]}</div><div className="v">{formatMoney(value)}</div>
         <div className="tag">{t.ofTotal(grand ? Math.round(value / grand * 100) : 0)}</div></div>)}</div>
-    <section className="panel" aria-label={t.title}>{!result.data ? <Waiting error={result.error} retry={result.retry} /> : rows.length === 0 ? <div className="empty">{en.app.noAgeing}</div> : <div className="tbl-wrap"><table>
+    <section className="panel" aria-label={t.title}>{!result.data ? <Waiting error={result.error} retry={result.retry} /> : rows.length === 0 ? <div className="empty">{en.app.noAgeing}</div> : <>{paged.pagerTop}<div className="tbl-wrap"><table>
       <thead><tr><th>{t.customer}</th>{t.buckets.map((name) => <th key={name} className="r">{name}</th>)}<th className="r">{t.total}</th></tr></thead>
       <tbody>{rows.map(({ customer, buckets, total }, index) => <GoRow key={customer.id} className={paged.rowClass(index)} to={`/customers/${encodeURIComponent(customer.id)}`}>
         <td><b style={{ fontWeight: 600 }}>{customer.name}</b><span className="sub">{customer.town}</span></td>
@@ -51,6 +51,6 @@ export function Ageing() {
         <td className="r mono">{formatMoney(total)}</td>
       </GoRow>)}</tbody>
       <tfoot><tr><td>{t.total}</td>{totals.map((value, index) => <td key={index} className="r">{formatMoney(value)}</td>)}<td className="r">{formatMoney(grand)}</td></tr></tfoot>
-    </table></div>}{rows.length > 0 && paged.pager}</section>
+    </table></div>{paged.pager}</>}</section>
   </>
 }

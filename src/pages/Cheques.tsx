@@ -39,7 +39,7 @@ export function Cheques() {
         <span className="tag" style={{ marginLeft: 'auto' }}>{t.inView(formatMoney(data?.amount ?? 0))}</span>
         {chequeTab === 'Received' && <Link to="/bank-run" className="btn sm">{en.bankRun.link}</Link>}
       </div>
-      {!data ? <Waiting error={result.error} retry={result.retry} /> : list.length ? <><div className="tbl-wrap"><table>
+      {!data ? <Waiting error={result.error} retry={result.retry} /> : list.length ? <><Pager offset={offset} limit={limit} total={data.counts[chequeTab]} onChange={setOffset} top /><div className="tbl-wrap"><table>
         <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.customer}</th><th>{c.company}</th><th>{c.bills}</th><th className="r">{c.amount}</th><th>{c.status}</th><th /></tr></thead>
         <tbody>{list.map((payment) => {
           const cheque = payment.cheque!

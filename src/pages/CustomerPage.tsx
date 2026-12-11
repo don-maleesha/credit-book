@@ -142,6 +142,7 @@ export function CustomerPage() {
           <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
         {(from || to) && <button type="button" className="btn sm" onClick={() => { setFrom(''); setTo('') }}>{t.clearDates}</button>}
       </div>
+      {paged.pagerTop}
       <div className="tbl-wrap"><table>
         <thead><tr><th>{t.columns.date}</th><th>{t.columns.reference}</th><th>{t.columns.details}</th><th className="r">{t.columns.debit}</th><th className="r">{t.columns.credit}</th><th className="r">{t.columns.balance}</th></tr></thead>
         <tbody>{from && <tr className={paged.first ? undefined : 'off-page'}><td><DateText value={from} /></td><td /><td><b style={{ fontWeight: 600 }}>{t.broughtForward}</b></td><td /><td />

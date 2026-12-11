@@ -102,7 +102,7 @@ export function AuditLog() {
       {result.data === null ? <div className="empty">{t.demo}</div>
         : !data ? <Waiting error={result.error} retry={result.retry} />
         : !data.rows.length ? <div className="empty">{t.empty}</div>
-        : <><div className="tbl-wrap"><table className="audit">
+        : <><Pager offset={offset} limit={limit} total={data.count} onChange={setOffset} top /><div className="tbl-wrap"><table className="audit">
           <thead><tr><th>{c.when}</th><th>{c.user}</th><th>{c.record}</th><th>{c.action}</th><th>{c.changes}</th></tr></thead>
           <tbody>{data.rows.map((entry) => {
             const at = when(entry.at)

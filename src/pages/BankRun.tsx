@@ -41,7 +41,7 @@ export function BankRun() {
           <input type="date" value={upTo} onChange={(event) => setUpTo(event.target.value)} /></label>
         {result.data && <span className="tag" style={{ marginLeft: 'auto' }}>{t.total(list.length, formatMoney(total))}</span>}
       </div>
-      {!result.data ? <Waiting error={result.error} retry={result.retry} /> : list.length === 0 ? <div className="empty">{t.empty}</div> : <><div className="tbl-wrap"><table>
+      {!result.data ? <Waiting error={result.error} retry={result.retry} /> : list.length === 0 ? <div className="empty">{t.empty}</div> : <>{paged.pagerTop}<div className="tbl-wrap"><table>
         <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.bank}</th><th>{c.shop}</th><th>{c.company}</th><th>{c.receipt}</th><th className="r">{c.amount}</th></tr></thead>
         <tbody>{list.map((payment, index) => {
           const cheque = payment.cheque!

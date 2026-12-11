@@ -60,6 +60,7 @@ export function Bills() {
         {(route || from || to) && <button type="button" className="btn sm" onClick={() => { setRoute(''); setFrom(''); setTo('') }}>{t.clear}</button>}
       </div>
       {list ? <>
+        <Pager offset={offset} limit={limit} total={shown} onChange={setOffset} top />
         <BillTable bills={list.rows} customers={customers} />
         <Pager offset={offset} limit={limit} total={shown} onChange={setOffset} />
       </> : <Waiting error={result.error} retry={result.retry} />}

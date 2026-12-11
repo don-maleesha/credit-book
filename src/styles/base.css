@@ -179,9 +179,16 @@ td.zero{color:var(--muted)}
 .alloc .ok{color:var(--ok)} .alloc .warn{color:var(--warn)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;z-index:30;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
-.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
-.pager [role=status]{margin-right:auto}
-.pager-size{display:inline-flex;align-items:center;gap:6px;margin-right:8px}
+.pager{display:flex;gap:8px 16px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+.pager-top{border-top:0;border-bottom:1px solid var(--line);padding:8px 16px}
+.pager-count{margin-right:auto;font-variant-numeric:tabular-nums}
+.pager-size{display:inline-flex;align-items:center;gap:6px}
+.pager-nav,.pager-pages{display:inline-flex;align-items:center;gap:4px}
+.pager .pager-page{min-width:34px;padding-left:8px;padding-right:8px;font-variant-numeric:tabular-nums}
+.pager-page.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.pager-page.on:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+.pager-gap{min-width:20px;text-align:center}
+.pages-narrow{display:none}
 .pager-size select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
 tr.off-page{display:none}
 
@@ -266,6 +273,14 @@ tr.off-page{display:none}
 
 /* Phones: SRS UX-2 (design spec section 2). Below 760px, 16px body text, no text under 13px,
    and controls at least 44px tall. At 760px and wider the prototype's sizes above apply. */
+/* Phones: icon buttons, 44px square, and fewer page numbers. */
+@media (max-width:759px){
+  .pager-word{display:none}
+  .pages-wide{display:none}
+  .pages-narrow{display:inline-flex}
+  .pager .btn{min-width:44px;min-height:44px}
+  .pager-count{flex-basis:100%;margin-right:0}
+}
 @media (max-width:759px){
   body{font-size:16px;line-height:1.5}
   h1{font-size:28px} h2{font-size:19px} h3{font-size:17px}
