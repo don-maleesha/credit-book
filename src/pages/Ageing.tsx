@@ -1,4 +1,4 @@
-import { GoRow, Waiting } from '../components/ui'
+import { GoRow, usePagedRows, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import { useCompany } from '../shell/company'
@@ -24,6 +24,7 @@ export function Ageing() {
   const totals = [0, 0, 0, 0, 0]
   rows.forEach((row) => row.buckets.forEach((value, index) => { totals[index] += value }))
   const grand = totals.reduce((a, b) => a + b, 0)
+  const paged = usePagedRows(rows.length, company)
   const tone = (value: number, index: number) => (value && index >= 2 ? 'hot' : value && index === 1 ? 'warm' : '')
 
   // FR-41: the same table in Excel, with a totals row.
@@ -43,13 +44,13 @@ export function Ageing() {
         <div className="tag">{t.ofTotal(grand ? Math.round(value / grand * 100) : 0)}</div></div>)}</div>
     <section className="panel" aria-label={t.title}>{!result.data ? <Waiting error={result.error} retry={result.retry} /> : rows.length === 0 ? <div className="empty">{en.app.noAgeing}</div> : <div className="tbl-wrap"><table>
       <thead><tr><th>{t.customer}</th>{t.buckets.map((name) => <th key={name} className="r">{name}</th>)}<th className="r">{t.total}</th></tr></thead>
-      <tbody>{rows.map(({ customer, buckets, total }) => <GoRow key={customer.id} to={`/customers/${encodeURIComponent(customer.id)}`}>
+      <tbody>{rows.map(({ customer, buckets, total }, index) => <GoRow key={customer.id} className={paged.rowClass(index)} to={`/customers/${encodeURIComponent(customer.id)}`}>
         <td><b style={{ fontWeight: 600 }}>{customer.name}</b><span className="sub">{customer.town}</span></td>
         {buckets.map((value, index) => <td key={index} className={`r ${!value ? 'zero' : index >= 2 ? 'heat2' : index === 1 ? 'heat1' : ''}`}>
           {value ? formatMoney(value) : en.common.none}</td>)}
         <td className="r mono">{formatMoney(total)}</td>
       </GoRow>)}</tbody>
       <tfoot><tr><td>{t.total}</td>{totals.map((value, index) => <td key={index} className="r">{formatMoney(value)}</td>)}<td className="r">{formatMoney(grand)}</td></tr></tfoot>
-    </table></div>}</section>
+    </table></div>}{rows.length > 0 && paged.pager}</section>
   </>
 }

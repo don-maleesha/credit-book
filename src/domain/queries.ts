@@ -4,7 +4,8 @@
 import type { ExistingBill } from './opening'
 import { customerStats, daysBetween, inCompany, type Bill, type BillFilter, type BillStatus, type ChequeTab, type Ledger, type Payment } from './model'
 
-export const pageSize = 50
+/** The most rows the database sends for one page; lists choose 10, 25, 50 or 100 (store/pageSize.ts). */
+export const maxPageSize = 100
 
 /** Dashboard and menu badges for one company. The database sends one per company; scopeSummary adds them up. */
 export type CompanySummary = {

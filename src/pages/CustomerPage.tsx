@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
-import { Blacklisted, CoChips, DateText, Waiting } from '../components/ui'
+import { Blacklisted, CoChips, DateText, pageOf, Waiting } from '../components/ui'
+import { usePage } from '../store/pageSize'
 import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
@@ -25,6 +26,7 @@ export function CustomerPage() {
   // FR-40: the statement for a date range; empty means from the first line, or up to today.
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const page = usePage(id + '|' + company + '|' + from + '|' + to)
   // NFR-1: just this shop's bills and payments, in every company.
   const result = useQuery('customer:' + id, (queries) => queries.customer(id))
   const customer = store.customers.find((item) => item.id === id)
@@ -76,6 +78,7 @@ export function CustomerPage() {
   const shown = rows.filter((row) => (!from || (row.d ?? '') >= from) && (!to || (row.d ?? '') <= to))
   const closing = (to ? rows.filter((row) => (row.d ?? '') <= to) : rows).at(-1)?.bal ?? 0
   const end = to || store.today
+  const paged = pageOf(page, shown.length)
 
   const uncleared = payments.filter((payment) => payment.cheque && !payment.reversed && (payment.cheque.status === 'Received' || payment.cheque.status === 'Deposited'))
   const used = limitUsed(stats.all, customer.limit)
@@ -141,9 +144,9 @@ export function CustomerPage() {
       </div>
       <div className="tbl-wrap"><table>
         <thead><tr><th>{t.columns.date}</th><th>{t.columns.reference}</th><th>{t.columns.details}</th><th className="r">{t.columns.debit}</th><th className="r">{t.columns.credit}</th><th className="r">{t.columns.balance}</th></tr></thead>
-        <tbody>{from && <tr><td><DateText value={from} /></td><td /><td><b style={{ fontWeight: 600 }}>{t.broughtForward}</b></td><td /><td />
+        <tbody>{from && <tr className={paged.first ? undefined : 'off-page'}><td><DateText value={from} /></td><td /><td><b style={{ fontWeight: 600 }}>{t.broughtForward}</b></td><td /><td />
           <td className="r mono">{formatMoney(opening)}</td></tr>}
-          {shown.map((row, index) => <tr key={index} className={row.struck ? 'struck' : undefined}>
+          {shown.map((row, index) => <tr key={index} className={paged.rowClass(index, row.struck ? 'struck' : undefined)}>
           <td><DateText value={row.d} /></td><td className="mono">{row.ref}</td><td>{row.desc}</td>
           <td className="r">{row.dr ? formatMoney(row.dr) : ''}</td>
           <td className="r" style={{ color: 'var(--ok)' }}>{row.cr ? formatMoney(row.cr) : ''}</td>
@@ -151,6 +154,7 @@ export function CustomerPage() {
         </tr>)}</tbody>
         <tfoot><tr><td colSpan={5}>{t.balanceAt(formatDate(end))}{uncleared.some((payment) => !to || (payment.date ?? '') <= to) ? t.includesCheques : ''}</td><td className="r mono">{formatMoney(closing)}</td></tr></tfoot>
       </table></div>
+      {paged.pager}
     </section>
   </>
 }

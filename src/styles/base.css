@@ -181,6 +181,9 @@ td.zero{color:var(--muted)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
 .pager [role=status]{margin-right:auto}
+.pager-size{display:inline-flex;align-items:center;gap:6px;margin-right:8px}
+.pager-size select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
+tr.off-page{display:none}
 
 /* calm dashboard */
 .dash{display:flex;flex-direction:column;gap:22px}
@@ -310,6 +313,7 @@ td.changes .reason{color:var(--muted);font-style:italic}
   .rail,.topbar,.tabbar,.btn,.toast,.no-print,.pager,.report-tabs{display:none!important}
   .toolbar{display:none!important}
   .print-only{display:block}
+  tr.off-page{display:table-row}
   .app{display:block;padding:0}
   .panel{box-shadow:none}
   .tbl-wrap{overflow:visible}

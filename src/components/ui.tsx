@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { formatDate } from '../domain/format'
 import { en } from '../i18n/en'
 import type { Bill, Customer } from '../domain/model'
+import { pageSizes, setPageSize, usePage } from '../store/pageSize'
 
 export type Status = 'Paid' | 'Partly paid' | 'Pending' | 'Overdue' | 'Cancelled' | 'In hand' | 'Deposited' | 'Cleared' | 'Bounced'
 type Tone = 'ok' | 'info' | 'neutral' | 'warn' | 'bad'
@@ -131,15 +132,42 @@ export function rupeesInput(cents: number) {
   return cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)
 }
 
-/** NFR-1: lists come a page at a time. "51–100 of 1,234" with Previous and Next. */
+/**
+ * NFR-1: lists come a page at a time. "11–20 of 1,234", rows per page, Previous and Next.
+ * Hidden while the whole list fits on the smallest page.
+ */
 export function Pager({ offset, limit, total, onChange }: { offset: number; limit: number; total: number; onChange: (offset: number) => void }) {
-  if (total <= limit && offset === 0) return null
+  if (total <= pageSizes[0] && offset === 0) return null
   const last = Math.min(offset + limit, total)
   return <nav className="pager" aria-label={en.pager.label}>
     <span role="status">{en.pager.range(total ? offset + 1 : 0, last, total)}</span>
+    <label className="pager-size">{en.pager.perPage}
+      <select value={limit} onChange={(event) => setPageSize(Number(event.target.value))}>
+        {pageSizes.map((size) => <option key={size} value={size}>{size}</option>)}
+      </select></label>
     <button type="button" className="btn sm" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}>{en.pager.previous}</button>
     <button type="button" className="btn sm" disabled={last >= total} onClick={() => onChange(offset + limit)}>{en.pager.next}</button>
   </nav>
+}
+
+/**
+ * A list that is all on screen already (a report, a statement, a preview), shown a page at a time.
+ * Every row stays in the table, so printing prints them all: rows off the page are only hidden
+ * on screen (class off-page).
+ */
+export function usePagedRows(total: number, reset: string) {
+  return pageOf(usePage(reset), total)
+}
+
+/** usePagedRows in two halves, for a screen that returns early: usePage first, pageOf once the rows are known. */
+export function pageOf({ offset, limit, setOffset }: ReturnType<typeof usePage>, total: number) {
+  const start = offset < total ? offset : 0
+  return {
+    /** The class for the row at this index: off-page when it is not on the page in view. */
+    rowClass: (index: number, other?: string) => [other, index >= start && index < start + limit ? '' : 'off-page'].filter(Boolean).join(' ') || undefined,
+    first: start === 0,
+    pager: <Pager offset={start} limit={limit} total={total} onChange={setOffset} />,
+  }
 }
 
 /** Shown in place of a list or page until its data arrives, or when it could not be loaded. */

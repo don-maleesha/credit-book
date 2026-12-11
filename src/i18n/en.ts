@@ -32,6 +32,7 @@ export const en = {
     range: (from: number, to: number, total: number) => `${from.toLocaleString('en-LK')}–${to.toLocaleString('en-LK')} of ${total.toLocaleString('en-LK')}`,
     previous: 'Previous',
     next: 'Next',
+    perPage: 'Rows per page',
   },
   nav: {
     dashboard: 'Dashboard',

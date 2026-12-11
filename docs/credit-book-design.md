@@ -426,7 +426,7 @@ Chip tabs at the top, as on Reports: **Companies and banks**, **Opening balances
 - **Import** is shown only when there are no problems, and asks to confirm (UX-9). The whole file is saved in one go or not at all.
 - What was already paid on a bill becomes an **Opening balance** payment (`OB-000123`). It has no received date, sits under its bill on the statement as "Paid before Credit Book on {bill}", and is left out of Collections.
 
-**Audit log** (FR-46): every change, newest first, 50 per page.
+**Audit log** (FR-46): every change, newest first, a page at a time.
 - Filters: a search box (reference, printed bill number or shop name), kind of record, user, From and To.
 - Columns: When (date, time underneath), User (email, or System), Record (kind and reference; bills and shops link to their page), Action (Added, Changed, Corrected, Cancelled, Reversed, Imported, Deposited, Cleared, Bounced), Changes (one line per field: "amount: Rs 100.00 → Rs 90.00", and the reason in italics).
 - Nothing on this page can change the log (NFR-6). Test mode keeps no log and says so.
@@ -445,6 +445,7 @@ Chip tabs at the top, as on Reports: **Companies and banks**, **Opening balances
 | Table | Headers are 0.72rem uppercase `--muted` (13px below 760px) with a `--line` bottom border. Cells have 10px × 12px padding with a `--line` divider. Numbers are right-aligned and tabular. A clickable row has a pointer cursor and a `--surface-2` hover, is focusable, and opens on Enter. |
 | Modal | Backdrop as in section 3.2. Up to 620px wide, 40px from the top, and scrolls if tall. Esc and × close it. Focus moves to the first field. |
 | Toast | Fixed bottom-centre, 24px plus the safe-area inset. `--fg` background with `--bg` text, radius 10px, weight 600. Shows for about 3 seconds. Use `role="status"`. |
+| Pager | Under every long list: Bills, Customers, Cheques, the audit log, the Ageing, Collections and Bank run reports, the statement and the import preview. "11–20 of 1,234" on the left, then **Rows per page** (10 by default; 25, 50 or 100) and Previous / Next. The choice applies to every list and is remembered in the browser. Hidden while the list fits on one page of 10. Printing a report or statement prints every row, not just the page on screen; Excel always has every row. |
 | Empty state | Centred `--muted` text with 28px padding, plus a next step where one helps. |
 
 ---

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Co, DateText, Waiting } from '../components/ui'
+import { Co, DateText, usePagedRows, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
 import type { Cell } from '../domain/sheet'
 import { en } from '../i18n/en'
@@ -20,6 +20,7 @@ export function BankRun() {
   const result = useQuery('bankRun:' + JSON.stringify(query), (queries) => queries.bankRun(query), true)
   const list = result.data ?? []
   const total = list.reduce((sum, payment) => sum + payment.amount, 0)
+  const paged = usePagedRows(list.length, JSON.stringify(query))
   const shop = new Map(store.customers.map((customer) => [customer.id, customer]))
   const c = t.columns
 
@@ -40,12 +41,12 @@ export function BankRun() {
           <input type="date" value={upTo} onChange={(event) => setUpTo(event.target.value)} /></label>
         {result.data && <span className="tag" style={{ marginLeft: 'auto' }}>{t.total(list.length, formatMoney(total))}</span>}
       </div>
-      {!result.data ? <Waiting error={result.error} retry={result.retry} /> : list.length === 0 ? <div className="empty">{t.empty}</div> : <div className="tbl-wrap"><table>
+      {!result.data ? <Waiting error={result.error} retry={result.retry} /> : list.length === 0 ? <div className="empty">{t.empty}</div> : <><div className="tbl-wrap"><table>
         <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.bank}</th><th>{c.shop}</th><th>{c.company}</th><th>{c.receipt}</th><th className="r">{c.amount}</th></tr></thead>
-        <tbody>{list.map((payment) => {
+        <tbody>{list.map((payment, index) => {
           const cheque = payment.cheque!
           const customer = shop.get(payment.customer)
-          return <tr key={payment.id}>
+          return <tr key={payment.id} className={paged.rowClass(index)}>
             <td><DateText value={cheque.date} /></td>
             <td className="mono">{cheque.no}</td>
             <td className="wrap">{cheque.bank}{cheque.branch && <span className="sub">{cheque.branch}</span>}</td>
@@ -56,7 +57,7 @@ export function BankRun() {
           </tr>
         })}</tbody>
         <tfoot><tr><td colSpan={6}>{t.total(list.length, '')}</td><td className="r">{formatMoney(total)}</td></tr></tfoot>
-      </table></div>}
+      </table></div>{paged.pager}</>}
     </section>
   </>
 }

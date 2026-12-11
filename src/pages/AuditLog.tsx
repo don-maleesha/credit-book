@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Pager, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
-import { pageSize, type AuditEntry } from '../domain/queries'
+import type { AuditEntry } from '../domain/queries'
+import { usePage } from '../store/pageSize'
 import { en } from '../i18n/en'
 import { useStore } from '../store'
 import { useQuery, useSettled } from '../store/query'
@@ -68,9 +69,8 @@ export function AuditLog() {
   const [to, setTo] = useState('')
   const filters = { entity, record: record.trim(), user, from, to }
   const signature = JSON.stringify(filters)
-  const [page, setPage] = useState({ signature, offset: 0 })
-  const offset = page.signature === signature ? page.offset : 0
-  const query = { ...filters, offset, limit: pageSize }
+  const { offset, limit, setOffset } = usePage(signature)
+  const query = { ...filters, offset, limit }
   const result = useQuery(store.user.isOwner ? 'audit:' + JSON.stringify(query) : null, (queries) => queries.auditLog(query), true)
   const data = result.data
   const c = t.columns
@@ -117,7 +117,7 @@ export function AuditLog() {
             </tr>
           })}</tbody>
         </table></div>
-        <Pager offset={offset} limit={pageSize} total={data.count} onChange={(next) => setPage({ signature, offset: next })} /></>}
+        <Pager offset={offset} limit={limit} total={data.count} onChange={setOffset} /></>}
     </section>
   </>
 }

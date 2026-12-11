@@ -3,7 +3,7 @@ import { Co, Dash, GoRow, LateTag, Pager, Pill, Waiting } from '../components/ui
 import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import type { Bill, Customer } from '../domain/model'
-import { pageSize } from '../domain/queries'
+import { usePage } from '../store/pageSize'
 import { useCompany } from '../shell/company'
 import { useWorkspace, type BillFilter } from '../shell/workspace'
 import { useStore } from '../store'
@@ -25,9 +25,8 @@ export function Bills() {
   // NFR-1: one page at a time. A new filter starts again from the first page.
   const shownFilters = { company, status: workspace.billFilter, search: search.trim(), route, from, to }
   const signature = JSON.stringify(shownFilters)
-  const [page, setPage] = useState({ signature, offset: 0 })
-  const offset = page.signature === signature ? page.offset : 0
-  const query = { ...shownFilters, offset, limit: pageSize }
+  const { offset, limit, setOffset } = usePage(signature)
+  const query = { ...shownFilters, offset, limit }
   const result = useQuery('bills:' + JSON.stringify(query), (queries) => queries.bills(query), true)
   const list = result.data
   const count = (filter: BillFilter) => (list ? filter === 'All' ? list.all : list.counts[filter] ?? 0 : 0)
@@ -62,7 +61,7 @@ export function Bills() {
       </div>
       {list ? <>
         <BillTable bills={list.rows} customers={customers} />
-        <Pager offset={offset} limit={pageSize} total={shown} onChange={(next) => setPage({ signature, offset: next })} />
+        <Pager offset={offset} limit={limit} total={shown} onChange={setOffset} />
       </> : <Waiting error={result.error} retry={result.retry} />}
     </section>
   </>

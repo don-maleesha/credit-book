@@ -305,7 +305,7 @@ erDiagram
 
 Measured on 9 Dec 2026 in a throwaway PostgreSQL 17 container (never the shared or local database): 1,000 shops, 4 companies, 100,000 bills over five years, 97,000 payments, 12,000 cheques.
 
-Since `202612110001` each screen asks only for what it shows. The app loads the catalog once, then each screen calls its own function; lists come 50 rows at a time.
+Since `202612110001` each screen asks only for what it shows. The app loads the catalog once, then each screen calls its own function; lists come a page at a time: 10 rows by default, up to 100 as the user chooses.
 
 | Call | Time | Size | Screen |
 |---|---|---|---|

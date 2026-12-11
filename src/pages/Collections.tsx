@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Co, DateText, Pill, Waiting } from '../components/ui'
+import { Co, DateText, Pill, usePagedRows, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
 import type { Payment } from '../domain/model'
 import type { Cell } from '../domain/sheet'
@@ -24,6 +24,7 @@ export function Collections() {
   const ready = Boolean(from && to && from <= to)
   const result = useQuery(ready ? 'collections:' + JSON.stringify(query) : null, (queries) => queries.collections(query), true)
   const data = result.data
+  const paged = usePagedRows(data?.rows.length ?? 0, JSON.stringify(query))
   const shop = new Map(store.customers.map((customer) => [customer.id, customer]))
   const c = t.columns
 
@@ -71,10 +72,10 @@ export function Collections() {
         <p className="tag" style={{ margin: '8px 16px' }}>{t.notCounted}</p>
         <div className="tbl-wrap"><table>
           <thead><tr><th>{c.date}</th><th>{c.receipt}</th><th>{c.shop}</th><th>{c.company}</th><th>{c.method}</th><th>{c.details}</th><th>{c.status}</th><th className="r">{c.amount}</th></tr></thead>
-          <tbody>{data.rows.map((payment) => {
+          <tbody>{data.rows.map((payment, index) => {
             const customer = shop.get(payment.customer)
             const skipped = notCounted(payment)
-            return <tr key={payment.id} className={skipped ? 'struck' : undefined}>
+            return <tr key={payment.id} className={paged.rowClass(index, skipped ? 'struck' : undefined)}>
               <td><DateText value={payment.date} /></td>
               <td className="mono">{payment.id}</td>
               <td className="wrap">{customer?.name ?? payment.customer}<span className="sub">{customer?.town}</span></td>
@@ -86,6 +87,7 @@ export function Collections() {
             </tr>
           })}</tbody>
         </table></div>
+        {paged.pager}
         {data.count > data.rows.length && <p className="tag" style={{ margin: '8px 16px' }}>{r.tooMany(data.rows.length, data.count)}</p>}
       </>}
     </section>

@@ -3,7 +3,7 @@ import { Blacklisted, CoChips, Dash, GoRow, Pager, Waiting } from '../components
 import { formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import { dealsWith, limitUsed } from '../domain/model'
-import { pageSize } from '../domain/queries'
+import { usePage } from '../store/pageSize'
 import { useCompany } from '../shell/company'
 import { useWorkspace } from '../shell/workspace'
 import { useStore } from '../store'
@@ -20,9 +20,8 @@ export function Customers() {
   const needle = useSettled(search).trim()
   // FR-6: search by name or town as you type. NFR-1: one page at a time, most owed first.
   const signature = company + '|' + needle
-  const [page, setPage] = useState({ signature, offset: 0 })
-  const offset = page.signature === signature ? page.offset : 0
-  const query = { company, search: needle, offset, limit: pageSize }
+  const { offset, limit, setOffset } = usePage(signature)
+  const query = { company, search: needle, offset, limit }
   const result = useQuery('customers:' + JSON.stringify(query), (queries) => queries.customers(query), true)
   const shop = new Map(store.customers.map((customer) => [customer.id, customer]))
   const rows = (result.data?.rows ?? []).flatMap((row) => {
@@ -57,6 +56,6 @@ export function Customers() {
         </GoRow>
       })}</tbody>
     </table></div>
-    <Pager offset={offset} limit={pageSize} total={total} onChange={(next) => setPage({ signature, offset: next })} /></>}</section>
+    <Pager offset={offset} limit={limit} total={total} onChange={setOffset} /></>}</section>
   </>
 }
