@@ -43,6 +43,7 @@ export function paymentFromServer(payment: ServerPayment, billOf?: (ref: string)
       ...(cheque.redepositedAs ? { redepositedAs: cheque.redepositedAs } : {}),
     } : payment.method === 'cheque' ? { no: '', bank: '', date: '', status: chequeStates[payment.state] ?? 'Received' } : undefined,
     reversed: payment.reversed ?? undefined,
+    ...(payment.opening ? { opening: true as const } : {}),
   }
 }
 

@@ -1,10 +1,10 @@
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { Co, DateText, Pager, Pill, Waiting } from '../components/ui'
 import { formatMoney, formatShortDate } from '../domain/format'
 import { en } from '../i18n/en'
 import { daysBetween, type Payment } from '../domain/model'
-import { pageSize } from '../domain/queries'
+import { usePage } from '../store/pageSize'
 import { useCompany } from '../shell/company'
 import { useWorkspace, type ChequeTab } from '../shell/workspace'
 import { useStore } from '../store'
@@ -21,9 +21,8 @@ export function Cheques() {
   const { chequeTab, setChequeTab } = useWorkspace()
   // NFR-1: one page at a time. A reversed cheque no longer counts (FR-35); it is listed only under All, struck through.
   const signature = company + '|' + chequeTab
-  const [page, setPage] = useState({ signature, offset: 0 })
-  const offset = page.signature === signature ? page.offset : 0
-  const query = { company, tab: chequeTab, offset, limit: pageSize }
+  const { offset, limit, setOffset } = usePage(signature)
+  const query = { company, tab: chequeTab, offset, limit }
   const result = useQuery('cheques:' + JSON.stringify(query), (queries) => queries.cheques(query), true)
   const data = result.data
   const list = data?.rows ?? []
@@ -40,7 +39,7 @@ export function Cheques() {
         <span className="tag" style={{ marginLeft: 'auto' }}>{t.inView(formatMoney(data?.amount ?? 0))}</span>
         {chequeTab === 'Received' && <Link to="/bank-run" className="btn sm">{en.bankRun.link}</Link>}
       </div>
-      {!data ? <Waiting error={result.error} retry={result.retry} /> : list.length ? <><div className="tbl-wrap"><table>
+      {!data ? <Waiting error={result.error} retry={result.retry} /> : list.length ? <><Pager offset={offset} limit={limit} total={data.counts[chequeTab]} onChange={setOffset} top /><div className="tbl-wrap"><table>
         <thead><tr><th>{c.date}</th><th>{c.cheque}</th><th>{c.customer}</th><th>{c.company}</th><th>{c.bills}</th><th className="r">{c.amount}</th><th>{c.status}</th><th /></tr></thead>
         <tbody>{list.map((payment) => {
           const cheque = payment.cheque!
@@ -59,7 +58,7 @@ export function Cheques() {
           </tr>
         })}</tbody>
       </table></div>
-      <Pager offset={offset} limit={pageSize} total={data.counts[chequeTab]} onChange={(next) => setPage({ signature, offset: next })} /></> : <div className="empty">{t.empty}</div>}
+      <Pager offset={offset} limit={limit} total={data.counts[chequeTab]} onChange={setOffset} /></> : <div className="empty">{t.empty}</div>}
     </section>
   </>
 }

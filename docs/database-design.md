@@ -1,6 +1,6 @@
 # Credit Book database design
 
-The database as of migration `202612100001_bills.sql` (bill corrections, cancellation and credit notes). The migrations in `supabase/migrations` are the source of truth; update this page when a migration changes a table.
+The database as of migration `202612140001_audit_import.sql` (audit log screen and opening-balance import). The migrations in `supabase/migrations` are the source of truth; update this page when a migration changes a table.
 
 ## Entity relationship diagram
 
@@ -25,6 +25,9 @@ erDiagram
     CHEQUES |o--o| CHEQUES : "re-deposit of"
     AUTH_USERS ||..o{ PAYMENTS : "recorded_by (no FK)"
     AUTH_USERS ||..o{ AUDIT_LOG : "user_id (no FK)"
+    IMPORT_BATCHES |o--o{ CUSTOMERS : "imported"
+    IMPORT_BATCHES |o--o{ BILLS : "imported"
+    IMPORT_BATCHES |o--o{ PAYMENTS : "imported"
 
     AUTH_USERS {
         uuid id PK "Supabase Auth user"
@@ -63,6 +66,7 @@ erDiagram
         uuid created_by
         timestamptz updated_at
         uuid updated_by
+        int import_batch_id FK "FR-47 opening import, null otherwise"
     }
     CUSTOMER_COMPANIES {
         int customer_id PK, FK
@@ -91,6 +95,7 @@ erDiagram
         uuid created_by
         timestamptz updated_at
         uuid updated_by
+        int import_batch_id FK "FR-47 opening import, null otherwise"
     }
     CREDIT_NOTES {
         text reference PK "CN-000001"
@@ -123,6 +128,7 @@ erDiagram
         uuid created_by
         timestamptz updated_at
         uuid updated_by
+        int import_batch_id FK "FR-47 opening import, null otherwise"
     }
     ALLOCATIONS {
         text bill_reference PK, FK
@@ -189,6 +195,16 @@ erDiagram
         jsonb after
         text reason
     }
+    IMPORT_BATCHES {
+        int id PK "identity"
+        text file_name "the uploaded file"
+        int shops "counts saved"
+        int bills
+        int payments "opening payments OB-"
+        int cheques
+        timestamptz created_at
+        uuid created_by
+    }
 ```
 
 ## How to read it
@@ -215,11 +231,18 @@ erDiagram
    | `credit_book_bill(text)` | staff | one bill with its payments, credit notes and corrections |
    | `credit_book_customer(int)` | staff | one shop's bills, payments, credit notes and corrections, in every company |
    | `credit_book_customer_list(...)` | staff | one page of shops, most owed first, with owed, overdue, owed to every company and oldest overdue bill |
-   | `credit_book_ageing(text)` | staff | what each shop owes by days past due |
+   | `credit_book_ageing(text)` | staff | what each shop owes by days past due. The app now uses `credit_book_ageing_page`; kept for existing callers |
+   | `credit_book_ageing_page(text, int, int)` | staff | FR-41: one page of the ageing report, most money 31+ days late first, then most owed, with the bucket totals for every shop |
+   | `credit_book_statement(int, text, date, date, int, int)` | staff | FR-40: one page of a shop's statement lines in a date range with the running balance, plus the balance brought forward, the closing balance and whether it counts an uncleared cheque |
    | `credit_book_cheque_list(...)` | staff | one page of cheques in a tab, with the count for each tab and the amount in view; a returned cheque names the payment that presented it again |
    | `credit_book_cheque_lookup(text, text)` | staff | BR-7: earlier payments with the same cheque number and bank |
    | `credit_book_collections(text, date, date, int)` | staff | FR-41: payments received in a date range, totalled by company and method (reversed payments and returned cheques not counted), and the first rows of the list |
-   | `credit_book_bank_run(text, date)` | staff | FR-42: cheques in hand, not reversed, dated up to the given day, earliest first |
+   | `credit_book_collections_page(text, date, date, int, int)` | staff | FR-41: as `credit_book_collections` (still kept), with one page of the list at a given offset |
+   | `credit_book_bank_run(text, date)` | staff | FR-42: cheques in hand, not reversed, dated up to the given day, earliest first. The app now uses `credit_book_bank_run_page`; kept for existing callers |
+   | `credit_book_bank_run_page(text, date, int, int)` | staff | FR-42: one page of the bank run list, with the count and amount of every cheque on it |
+   | `credit_book_audit_log(...)` | owner | FR-46: one page of the audit log, newest first, by kind of record, record (reference, printed bill number or shop name), user and date, with the staff list for the user filter |
+   | `credit_book_bill_numbers(jsonb)` | staff | FR-47: which printed bill numbers are already in Credit Book, for the import preview |
+   | `import_opening_balances(text, jsonb, jsonb, jsonb)` | owner | FR-47: shops, open bills, opening payments (OB-, no received date) and uncleared cheques from the template, in one transaction; an error names the sheet and row |
    | `credit_book_dashboard()` | staff | every bill and payment at once. No longer used by the app (too slow with years of data); kept for existing callers and tests |
    | `add_customer(...)` | staff; credit terms owner only | new shop and its company links |
    | `update_customer(...)` | staff; credit terms owner only | edit a shop; refuses to remove a company with open bills |
@@ -245,7 +268,8 @@ erDiagram
 
 5. **Uniqueness the SRS asks for is enforced in the database:** shop name plus town (ignoring case), printed bill number per company, company name and bill prefix.
 6. **Dates use Sri Lanka time.** "Today" is `(now() at time zone 'Asia/Colombo')::date`. Overdue status is worked out each time it is asked for, so the daily 00:05 job in BR-1 is not needed: the dashboard and menu badges ask again every 5 minutes and when the user comes back to the app, which also moves them on to a new day.
-7. **Every change is logged (FR-45).** Triggers on companies, customers, customer_companies, bills, credit_notes, payments, allocations, cheques, banks and app_settings write a row to `audit_log` with the user, the row before and after, and the action and reason the function set. The app cannot read or change the log; a trigger refuses any update or delete.
+7. **Every change is logged (FR-45).** Triggers on companies, customers, customer_companies, bills, credit_notes, payments, allocations, cheques, banks, app_settings and import_batches write a row to `audit_log` with the user, the row before and after, and the action and reason the function set. The owner reads it through `credit_book_audit_log` (FR-46); nobody can change it, and a trigger refuses any update or delete.
+9. **Opening balances (FR-47).** `import_opening_balances` sets `credit_book.import_batch` for its transaction, so every shop, bill and payment it adds carries `import_batch_id` from the start (the column default reads it). What a shop paid on a bill before Credit Book is an opening payment, `OB-000123`, with no `received_on`, so Collections and "collected this month" leave it out.
 8. **Change the schema only with a new migration file.** Never edit a migration that has been applied anywhere else.
 
 ## Known leftovers
@@ -257,26 +281,14 @@ erDiagram
 
 ## Planned tables
 
-A proposal from the SRS (section 5 and BR-1 to BR-7) for what is not built yet. Payments, cheques, banks, settings, the audit log, credit notes and bill cancellation are built (see above). Each step's migration may refine names and columns; this page is updated when it lands.
+A proposal from the SRS (section 5 and BR-1 to BR-7) for what is not built yet. Payments, cheques, banks, settings, the audit log, credit notes, bill cancellation and import batches are built (see above). Each step's migration may refine names and columns; this page is updated when it lands.
 
 ![Credit Book planned tables](database-erd-planned.png)
 
 ```mermaid
 erDiagram
-    IMPORT_BATCHES ||--o{ BILLS : "opening balance"
     AUTH_USERS ||--o| STAFF : "has a role"
 
-    BILLS {
-        text reference PK "existing"
-        int import_batch_id FK "step 10, opening balances"
-    }
-    IMPORT_BATCHES {
-        int id PK "step 10"
-        text file_name
-        int row_count
-        timestamptz created_at
-        uuid created_by
-    }
     STAFF {
         uuid user_id PK, FK "existing"
         text role "existing"
@@ -290,7 +302,6 @@ erDiagram
 | Step | Table or columns | Purpose | SRS |
 |---|---|---|---|
 | later | `cheques.bank_charge` | Optional bank charge on a bounced cheque, added to the shop's balance (priority C). | FR-36 |
-| 10 | `import_batches` | One row per opening-balance spreadsheet import, so imported bills can be traced back. | FR-47 |
 | last | `staff` columns | Name and active flag for user management. | FR-28, FR-29 |
 
 
@@ -298,7 +309,7 @@ erDiagram
 
 Measured on 9 Dec 2026 in a throwaway PostgreSQL 17 container (never the shared or local database): 1,000 shops, 4 companies, 100,000 bills over five years, 97,000 payments, 12,000 cheques.
 
-Since `202612110001` each screen asks only for what it shows. The app loads the catalog once, then each screen calls its own function; lists come 50 rows at a time.
+Since `202612110001` each screen asks only for what it shows. The app loads the catalog once, then each screen calls its own function; lists come a page at a time: 10 rows by default, up to 100 as the user chooses.
 
 | Call | Time | Size | Screen |
 |---|---|---|---|

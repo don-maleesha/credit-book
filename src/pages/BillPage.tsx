@@ -102,8 +102,8 @@ export function BillPage() {
       {bill.pays.length ? <div className="tbl-wrap"><table>
         <thead><tr><th>{t.columns.on}</th><th>{t.columns.method}</th><th>{t.columns.reference}</th><th className="r">{t.columns.amount}</th><th>{t.columns.status}</th><th /></tr></thead>
         <tbody>{bill.pays.map(({ p, amount }, index) => <tr key={p.id + index} className={p.reversed ? 'struck' : undefined}>
-          <td><DateText value={p.date} /></td>
-          <td>{p.method === 'Cash' ? en.payment.cash : en.payment.cheque}</td>
+          <td>{p.opening ? <span className="tag">{en.payment.openingNote}</span> : <DateText value={p.date} />}</td>
+          <td>{p.opening ? en.payment.opening : p.method === 'Cash' ? en.payment.cash : en.payment.cheque}</td>
           <td>{p.cheque ? <>{p.cheque.bank} · {t.chequeNo(p.cheque.no)}<span className="sub">{t.chequeDate(formatDate(p.cheque.date))} · {t.receipt(p.id)}</span></> : t.receipt(p.id)}</td>
           <td className="r mono">{formatMoney(amount)}</td>
           <td>{p.reversed ? <span className="tag bad" title={p.reversed.reason}>{en.reverse.tag(p.reversed.reason)}</span>

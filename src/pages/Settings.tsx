@@ -4,11 +4,12 @@ import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
 import { useStore, type BankRow, type CompanyRow } from '../store'
 import { NotFound } from './NotFound'
+import { SettingsTabs } from './SettingsTabs'
 
 const t = en.settings
 type Open = { kind: 'add' } | { kind: 'edit'; company: CompanyRow } | { kind: 'deactivate'; company: CompanyRow } | null
 
-/** Settings, owner only: companies (FR-31) and banks (FR-19). Users and the audit log join later. */
+/** Settings, owner only: companies (FR-31) and banks (FR-19). Opening balances and the audit log are tabs beside it; users join later. */
 export function Settings() {
   const store = useStore()
   const toast = useToast()
@@ -60,6 +61,7 @@ export function Settings() {
   }
 
   return <>
+    <SettingsTabs />
     <div className="page-head"><div><h1>{t.title}</h1><p>{t.subtitle}</p></div>
       <button type="button" className="btn primary" onClick={() => setOpen({ kind: 'add' })}>{t.add}</button></div>
     <section className="panel" aria-labelledby="coHead">

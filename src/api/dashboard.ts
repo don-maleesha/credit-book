@@ -11,6 +11,8 @@ export type ServerPayment = {
   amount: number
   receivedOn: string | null
   state: Allocation['state']
+  /** FR-47: an opening payment from the import. */
+  opening?: boolean
   reversed: { on: string; reason: string } | null
   cheque: {
     no: string; bank: string; branch: string | null; date: string

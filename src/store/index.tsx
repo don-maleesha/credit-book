@@ -5,6 +5,7 @@ import { en } from '../i18n/en'
 import { sriLankaDate } from '../domain/ledger'
 import { addDays, compute, daysBetween, isActive, unapplied, type BillFields, type BillRecord, type Cheque, type ChequeStatus, type CreditNote, type Customer, type Payment } from '../domain/model'
 import { ledgerQueries, type Queries } from '../domain/queries'
+import type { OpeningPlan, OpeningResult } from '../domain/opening'
 
 export type NewBill = { customer: string; company: string; no: string; amount: number; date: string; days: number }
 export type NewCustomer = Omit<Customer, 'id' | 'blacklist'>
@@ -88,6 +89,8 @@ export type Store = {
   cancelCreditNote(id: string, reason: string): Promise<void>
   companyAdmin: CompanyAdmin
   bankAdmin: BankAdmin
+  /** FR-47, owner only: shops, open bills, opening payments and cheques from the template, all or nothing. */
+  importOpening(fileName: string, plan: OpeningPlan): Promise<OpeningResult>
   reset?(): void
 }
 
@@ -355,6 +358,60 @@ export function useDemoStore(): Store {
         async setActive(id, active) {
           setState((current) => ({ ...current, banks: current.banks.map((bank) => (bank.id === id ? { ...bank, active } : bank)) }))
         },
+      },
+      async importOpening(_fileName, plan) {
+        // The same steps as import_opening_balances, on the test-mode data.
+        const key = (name: string, town: string) => name.trim().toLowerCase() + '|' + town.trim().toLowerCase()
+        const customers = [...state.customers]
+        const find = (name: string, town: string) => customers.find((customer) => key(customer.name, customer.town) === key(name, town))
+        let shops = 0
+        for (const row of plan.shops) {
+          const known = find(row.name, row.town)
+          if (known) {
+            customers[customers.indexOf(known)] = { ...known, companies: [...new Set([...known.companies, ...row.companies])] }
+            continue
+          }
+          customers.push({ id: 'C' + String(customers.length + 1).padStart(2, '0'), name: row.name.trim(), town: row.town.trim(), owner: row.owner, phone: row.phone,
+            route: row.route, limit: row.limit, days: row.days, companies: row.companies })
+          shops++
+        }
+        const bills = [...state.bills]
+        const payments = [...state.payments]
+        const left = new Map(ledger.bills.map((bill) => [bill.ref, bill.balance]))
+        let opening = 0
+        for (const row of plan.bills) {
+          const shop = find(row.shop, row.town)!
+          if (bills.some((bill) => bill.company === row.company && bill.no === row.no)) throw new Error(en.opening.billExists(row.no, row.company, ''))
+          const ref = nextReference(bills)
+          bills.push({ ref, no: row.no, company: row.company, customer: shop.id, date: row.date, due: addDays(row.date, row.days ?? shop.days), amount: row.amount })
+          left.set(ref, row.amount - row.paid)
+          if (row.paid) {
+            opening++
+            payments.push({ id: 'OB-' + String(opening + state.payments.filter((payment) => payment.opening).length).padStart(6, '0'), date: null, customer: shop.id,
+              company: row.company, method: 'Cash', amount: row.paid, alloc: [{ bill: ref, amount: row.paid }], opening: true })
+          }
+        }
+        let next = state.nextPayment
+        for (const row of plan.cheques) {
+          const shop = find(row.shop, row.town)!
+          const targets = bills.filter((bill) => bill.customer === shop.id && bill.company === row.company && row.bills.includes(bill.no))
+            .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.ref < b.ref ? -1 : 1))
+          let rest = row.amount
+          const alloc = targets.flatMap((bill) => {
+            const amount = Math.min(rest, left.get(bill.ref) ?? 0)
+            if (amount <= 0) return []
+            rest -= amount
+            left.set(bill.ref, (left.get(bill.ref) ?? 0) - amount)
+            return [{ bill: bill.ref, amount }]
+          })
+          payments.push({
+            id: 'RC-' + String(next++).padStart(6, '0'), date: row.received ?? today, customer: shop.id, company: row.company, method: 'Cheque', amount: row.amount, alloc,
+            cheque: { no: row.no, bank: row.bank, branch: row.branch || undefined, date: row.date, status: row.status === 'deposited' ? 'Deposited' : 'Received',
+              ...(row.status === 'deposited' ? { deposited: row.deposited ?? today } : {}) },
+          })
+        }
+        setState((current) => ({ ...current, customers, bills, payments, nextPayment: next }))
+        return { shops, bills: plan.bills.length, payments: opening, cheques: plan.cheques.length }
       },
       reset() { setState(emptyState()) },
     }
