@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Co, DateText, Pager, Pill, Waiting } from '../components/ui'
+import { Co, DateText, Pager, Pill, TableWrap, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
 import type { Payment } from '../domain/model'
 import { reportRows, type CollectionsReport } from '../domain/queries'
@@ -74,7 +74,7 @@ export function Collections() {
           <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
       </div>
       {!ready ? <div className="empty">{t.empty}</div> : !data ? <Waiting error={result.error} retry={result.retry} /> : data.count === 0 ? <div className="empty">{t.empty}</div> : <>
-        <div className="tbl-wrap"><table>
+        <TableWrap><table>
           <thead><tr><th>{c.company}</th><th className="r">{t.cash}</th><th className="r">{t.cheques}</th><th className="r">{t.total}</th></tr></thead>
           <tbody>{byCompany.map((row) => <tr key={row.name}>
             <td><Co name={row.name} /><span className="sub">{t.count(row.count)}</span></td>
@@ -82,10 +82,10 @@ export function Collections() {
             <td className="r mono">{formatMoney(row.cash + row.cheque)}</td></tr>)}</tbody>
           <tfoot><tr><td>{t.total}<span className="sub">{t.count(sum('count'))}</span></td><td className="r">{formatMoney(sum('cash'))}</td>
             <td className="r">{formatMoney(sum('cheque'))}</td><td className="r">{formatMoney(sum('cash') + sum('cheque'))}</td></tr></tfoot>
-        </table></div>
+        </table></TableWrap>
         <p className="tag" style={{ margin: '8px 16px' }}>{t.notCounted}</p>
         {pager(true)}
-        <div className="tbl-wrap"><table>
+        <TableWrap><table>
           <thead><tr><th>{c.date}</th><th>{c.receipt}</th><th>{c.shop}</th><th>{c.company}</th><th>{c.method}</th><th>{c.details}</th><th>{c.status}</th><th className="r">{c.amount}</th></tr></thead>
           <tbody>{data.rows.map((payment, index) => {
             const customer = shop.get(payment.customer)
@@ -101,7 +101,7 @@ export function Collections() {
               <td className="r mono">{formatMoney(payment.amount)}</td>
             </tr>
           })}</tbody>
-        </table></div>
+        </table></TableWrap>
         {pager()}
       </>}
     </section>

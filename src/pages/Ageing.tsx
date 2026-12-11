@@ -1,4 +1,4 @@
-import { GoRow, Pager, Waiting } from '../components/ui'
+import { GoRow, Pager, TableWrap, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
 import { reportRows, type AgeingPage } from '../domain/queries'
 import { en } from '../i18n/en'
@@ -54,7 +54,7 @@ export function Ageing() {
       <div key={index} className={`bucket ${tone(value, index)}`}>
         <div className="k">{t.buckets[index]}</div><div className="v">{formatMoney(value)}</div>
         <div className="tag">{t.ofTotal(grand ? Math.round(value / grand * 100) : 0)}</div></div>)}</div>
-    <section className="panel" aria-label={t.title} aria-busy={result.loading}>{!page ? <Waiting error={result.error} retry={result.retry} /> : page.count === 0 ? <div className="empty">{en.app.noAgeing}</div> : <>{pager(true)}<div className="tbl-wrap"><table>
+    <section className="panel" aria-label={t.title} aria-busy={result.loading}>{!page ? <Waiting error={result.error} retry={result.retry} /> : page.count === 0 ? <div className="empty">{en.app.noAgeing}</div> : <>{pager(true)}<TableWrap><table>
       <thead><tr><th>{t.customer}</th>{t.buckets.map((name) => <th key={name} className="r">{name}</th>)}<th className="r">{t.total}</th></tr></thead>
       <tbody>{rows.map(({ customer, buckets, total }, index) => <GoRow key={customer.id} className={rowClass(index)} to={`/customers/${encodeURIComponent(customer.id)}`}>
         <td><b style={{ fontWeight: 600 }}>{customer.name}</b><span className="sub">{customer.town}</span></td>
@@ -63,6 +63,6 @@ export function Ageing() {
         <td className="r mono">{formatMoney(total)}</td>
       </GoRow>)}</tbody>
       <tfoot><tr><td>{t.total}</td>{totals.map((value, index) => <td key={index} className="r">{formatMoney(value)}</td>)}<td className="r">{formatMoney(grand)}</td></tr></tfoot>
-    </table></div>{pager()}</>}</section>
+    </table></TableWrap>{pager()}</>}</section>
   </>
 }

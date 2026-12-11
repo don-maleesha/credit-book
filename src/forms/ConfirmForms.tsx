@@ -68,6 +68,35 @@ export function CancelBillForm({ bill, shop, onClose }: { bill: Bill; shop: stri
   </Modal>
 }
 
+/** The owner restores a bill cancelled by mistake, with a reason. The cancel stays in the bill's history. */
+export function RestoreBillForm({ bill, shop, onClose }: { bill: Bill; shop: string; onClose: () => void }) {
+  const store = useStore()
+  const toast = useToast()
+  const t = en.bill
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function save() {
+    if (!reason.trim()) return setMessage(t.restoreReasonMissing)
+    setBusy(true)
+    try {
+      await store.restoreBill(bill.ref, reason.trim())
+      onClose()
+      toast(t.restoreDone(bill.no))
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : en.forms.failed)
+      setBusy(false)
+    }
+  }
+
+  return <Modal title={t.restoreTitle(bill.no)} titleId="restoreTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.restore} busy={busy}>
+    <p style={{ margin: 0 }}>{t.restoreSummary(shop, bill.company, formatMoney(bill.amount))}</p>
+    <div className="field"><label htmlFor="restoreReason">{t.restoreReason} <Req /></label>
+      <input id="restoreReason" aria-required="true" autoComplete="off" value={reason} onChange={(event) => setReason(event.target.value)} /></div>
+  </Modal>
+}
+
 /** FR-37: the owner undoes the last cheque status change, with a reason. */
 export function UndoChequeForm({ payment, to, onClose }: { payment: Payment; to: ChequeStatus; onClose: () => void }) {
   const store = useStore()

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Blacklisted, CoChips, Dash, GoRow, Pager, Waiting } from '../components/ui'
+import { Blacklisted, CoChips, Dash, GoRow, Pager, TableWrap, Waiting } from '../components/ui'
 import { formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import { dealsWith, limitUsed } from '../domain/model'
@@ -39,7 +39,7 @@ export function Customers() {
         <input className="search" type="search" placeholder={t.search} aria-label={t.searchLabel} value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>}
       {!result.data ? <Waiting error={result.error} retry={result.retry} />
-        : rows.length === 0 ? <div className="empty">{needle ? t.noMatch(needle) : en.app.noCustomers}</div> : <><Pager offset={offset} limit={limit} total={total} onChange={setOffset} top /><div className="tbl-wrap"><table>
+        : rows.length === 0 ? <div className="empty">{needle ? t.noMatch(needle) : en.app.noCustomers}</div> : <><Pager offset={offset} limit={limit} total={total} onChange={setOffset} top /><TableWrap><table>
       <thead><tr><th>{c.shop}</th><th>{c.companies}</th><th>{c.route}</th><th className="r">{c.outstanding}</th><th className="r">{c.overdue}</th><th>{c.oldest}</th><th>{c.used}</th></tr></thead>
       <tbody>{rows.map(({ customer, out, overdue, oldest, all }) => {
         const used = limitUsed(all, customer.limit)
@@ -55,7 +55,7 @@ export function Customers() {
             <span>{used}%</span></div><span className="sub">{t.of(formatMoney(all), formatMoney(customer.limit))}</span></td>
         </GoRow>
       })}</tbody>
-    </table></div>
+    </table></TableWrap>
     <Pager offset={offset} limit={limit} total={total} onChange={setOffset} /></>}</section>
   </>
 }

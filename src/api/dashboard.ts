@@ -28,6 +28,8 @@ export type ServerPayment = {
 type BillFieldsServer = { billNo: string | null; billDate: string | null; amount: number; creditPeriod: number | null }
 export type ServerCreditNote = { reference: string; bill: string; amount: number; reason: string; issuedOn: string; cancelled: { on: string; reason: string } | null }
 export type ServerCorrection = { bill: string; on: string; reason: string | null; before: BillFieldsServer; after: BillFieldsServer }
+/** A restored bill and the cancel it undid (migration 202612160001). */
+export type ServerRestoration = { bill: string; on: string; reason: string | null; cancelledOn: string; cancelReason: string | null; amount: number }
 
 export type Snapshot = {
   bills: (Bill & { cancelled?: { on: string; reason: string } | null })[]
@@ -35,6 +37,7 @@ export type Snapshot = {
   payments?: ServerPayment[]
   creditNotes?: ServerCreditNote[]
   corrections?: ServerCorrection[]
+  restorations?: ServerRestoration[]
 }
 
 export async function loadDashboard(): Promise<Snapshot> {

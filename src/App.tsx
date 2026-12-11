@@ -24,7 +24,7 @@ import { WorkspaceProvider } from './shell/workspace'
 import { StoreProvider, useDemoStore, type Store } from './store'
 import { usePulse } from './store/pulse'
 import {
-  addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
+  addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, restoreBill, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   recordPayment, reversePayment, rpc, serverQueries, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
   importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer,
 } from './api'
@@ -151,6 +151,7 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
       },
       async undoCheque(id, reason) { await undoChequeStatus(id, reason); await refresh() },
       async cancelBill(ref, reason) { await cancelBill(ref, reason); await refresh() },
+      async restoreBill(ref, reason) { await restoreBill(ref, reason); await refresh() },
       async correctBill(ref, fields, reason) {
         await correctBill(ref, { billNo: fields.no, billDate: fields.date, amount: fields.amount, creditPeriod: fields.days }, reason)
         await refresh()

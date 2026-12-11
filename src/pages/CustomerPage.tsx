@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Blacklisted, CoChips, DateText, Pager, Waiting } from '../components/ui'
+import { Blacklisted, CoChips, DateText, Pager, TableWrap, Waiting } from '../components/ui'
 import { usePage } from '../store/pageSize'
 import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../domain/format'
@@ -56,6 +56,7 @@ export function CustomerPage() {
       case 'creditNote': return { ref: row.id, desc: <>{t.creditNoteLine(row.reason ?? '')} · {row.billNo}</> }
       case 'noteCancelled': return { ref: row.id, desc: tagged('tag bad', t.noteCancelledLine(row.reason ?? '')) }
       case 'billCancelled': return { ref: row.billNo, desc: tagged('tag', t.cancelledLine(row.reason ?? '')) }
+      case 'billRestored': return { ref: row.billNo, desc: tagged('tag', t.restoredLine(row.reason ?? '')) }
       case 'payment': return {
         ref: row.chequeNo ? t.chequeRef(row.chequeNo) : row.id,
         desc: <>{row.chequeNo ? t.chequeLine(row.bank ?? '', bills) : row.opening ? t.openingLine(bills) : t.cashLine(bills)}
@@ -131,7 +132,7 @@ export function CustomerPage() {
       </div>
       {!statement ? <Waiting error={lines.error} retry={lines.retry} /> : <>
         {pager(true)}
-        <div className="tbl-wrap" aria-busy={lines.loading}><table>
+        <TableWrap aria-busy={lines.loading}><table>
           <thead><tr><th>{t.columns.date}</th><th>{t.columns.reference}</th><th>{t.columns.details}</th><th className="r">{t.columns.debit}</th><th className="r">{t.columns.credit}</th><th className="r">{t.columns.balance}</th></tr></thead>
           <tbody>{from && (offset === 0 || all) && <tr className={offset === 0 ? undefined : 'off-page'}><td><DateText value={from} /></td><td /><td><b style={{ fontWeight: 600 }}>{t.broughtForward}</b></td><td /><td />
             <td className="r mono">{formatMoney(statement.opening)}</td></tr>}
@@ -145,7 +146,7 @@ export function CustomerPage() {
               </tr>
             })}</tbody>
           <tfoot><tr><td colSpan={5}>{t.balanceAt(formatDate(end))}{statement.uncleared ? t.includesCheques : ''}</td><td className="r mono">{formatMoney(statement.closing)}</td></tr></tfoot>
-        </table></div>
+        </table></TableWrap>
         {pager()}
       </>}
     </section>

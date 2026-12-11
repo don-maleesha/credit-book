@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Co, Dash, GoRow, LateTag, Pager, Pill, Waiting } from '../components/ui'
+import { Co, Dash, GoRow, LateTag, Pager, Pill, TableWrap, Waiting } from '../components/ui'
 import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import type { Bill, Customer } from '../domain/model'
@@ -72,7 +72,7 @@ export function Bills() {
 export function BillTable({ bills, customers }: { bills: Bill[]; customers: Customer[] }) {
   const c = t.columns
   if (!bills.length) return <div className="empty">{t.empty}</div>
-  return <div className="tbl-wrap"><table>
+  return <TableWrap><table>
     <thead><tr><th>{c.no}</th><th>{c.customer}</th><th>{c.company}</th><th>{c.date}</th><th>{c.due}</th>
       <th className="r">{c.amount}</th><th className="r">{c.received}</th><th className="r">{c.balance}</th><th>{c.status}</th></tr></thead>
     <tbody>{bills.map((bill) => {
@@ -91,5 +91,5 @@ export function BillTable({ bills, customers }: { bills: Bill[]; customers: Cust
         <td className="wrap"><Pill status={bill.status} />{bill.bounced && bill.balance > 0 && <span className="sub tag bad">{en.common.chequeBounced}</span>}</td>
       </GoRow>
     })}</tbody>
-  </table></div>
+  </table></TableWrap>
 }

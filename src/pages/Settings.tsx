@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Modal, Req } from '../components/ui'
+import { Modal, Req, TableWrap } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { en } from '../i18n/en'
 import { useStore, type BankRow, type CompanyRow } from '../store'
@@ -69,9 +69,9 @@ export function Settings() {
       {failed ? <div className="empty" role="alert">{failed}</div>
         : !rows ? <div className="empty" role="status">{en.app.loading}</div>
         : rows.length === 0 ? <div className="empty">{t.none}</div>
-        : <div className="tbl-wrap"><table>
+        : <TableWrap><table>
           <thead><tr><th>{t.columns.order}</th><th>{t.columns.company}</th><th>{t.columns.prefix}</th>
-            <th className="r">{t.columns.shops}</th><th className="r">{t.columns.openBills}</th><th>{t.columns.status}</th><th /></tr></thead>
+            <th className="r">{t.columns.shops}</th><th className="r">{t.columns.openBills}</th><th>{t.columns.status}</th><th><span className="visually-hidden">{en.app.actions}</span></th></tr></thead>
           <tbody>{rows.map((row, index) => <tr key={row.id}>
             <td><span className="btn-row" style={{ gap: 4, flexWrap: 'nowrap' }}>
               <button type="button" className="btn sm" disabled={busy || index === 0} aria-label={t.moveUp(row.name)} onClick={() => move(index, -1)}>↑</button>
@@ -89,7 +89,7 @@ export function Settings() {
                 : <button type="button" className="btn sm" disabled={busy} onClick={() => reactivate(row)}>{t.reactivate}</button>}
             </span></td>
           </tr>)}</tbody>
-        </table></div>}
+        </table></TableWrap>}
     </section>
     <p className="tag" style={{ marginTop: 12 }}>{t.orderHelp}</p>
     <Banks />
@@ -202,8 +202,8 @@ function Banks() {
       {failed ? <div className="empty" role="alert">{failed}</div>
         : !rows ? <div className="empty" role="status">{en.app.loading}</div>
         : rows.length === 0 ? <div className="empty">{b.none}</div>
-        : <div className="tbl-wrap"><table>
-          <thead><tr><th>{b.columns.bank}</th><th className="r">{b.columns.cheques}</th><th>{b.columns.status}</th><th /></tr></thead>
+        : <TableWrap><table>
+          <thead><tr><th>{b.columns.bank}</th><th className="r">{b.columns.cheques}</th><th>{b.columns.status}</th><th><span className="visually-hidden">{en.app.actions}</span></th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.id}>
             <td><b style={{ fontWeight: 600 }}>{row.name}</b></td>
             <td className="r mono">{row.cheques}</td>
@@ -213,7 +213,7 @@ function Banks() {
               <button type="button" className="btn sm" disabled={busy} onClick={() => setActive(row, !row.active)}>{row.active ? t.deactivate : t.reactivate}</button>
             </span></td>
           </tr>)}</tbody>
-        </table></div>}
+        </table></TableWrap>}
     </section>
     <p className="tag" style={{ marginTop: 12 }}>{b.help}</p>
     {open && <BankForm bank={open.bank} onClose={() => setOpen(null)} />}

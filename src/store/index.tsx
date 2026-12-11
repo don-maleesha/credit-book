@@ -81,6 +81,8 @@ export type Store = {
   undoCheque(paymentId: string, reason: string): Promise<void>
   /** FR-17, owner only: once its payments are reversed and its credit notes cancelled. */
   cancelBill(ref: string, reason: string): Promise<void>
+  /** Owner only: a bill cancelled by mistake is owed again. The cancel stays in its history. */
+  restoreBill(ref: string, reason: string): Promise<void>
   /** FR-17, BR-5, owner only. */
   correctBill(ref: string, fields: BillFields, reason: string): Promise<void>
   /** FR-33: owner or clerk, up to the balance. Returns the CN- reference. */
@@ -261,6 +263,18 @@ export function useDemoStore(): Store {
         if (bill.paid) throw new Error(en.bill.reverseFirst)
         if (bill.credited) throw new Error(en.bill.cancelNotesFirst)
         setState((current) => ({ ...current, bills: current.bills.map((item) => (item.ref === ref ? { ...item, cancelled: { reason, on: today } } : item)) }))
+      },
+      async restoreBill(ref, reason) {
+        const bill = state.bills.find((item) => item.ref === ref)
+        const cancelled = bill?.cancelled
+        if (!bill || !cancelled) throw new Error(en.bill.notCancelled)
+        setState((current) => ({
+          ...current,
+          bills: current.bills.map((item) => (item.ref === ref ? {
+            ...item, cancelled: undefined,
+            restored: [...(item.restored ?? []), { cancelledOn: cancelled.on, cancelReason: cancelled.reason, on: today, reason, amount: item.amount }],
+          } : item)),
+        }))
       },
       async correctBill(ref, fields, reason) {
         const bill = ledger.bills.find((item) => item.ref === ref)

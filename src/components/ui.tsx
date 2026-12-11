@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { formatDate } from '../domain/format'
 import { en } from '../i18n/en'
@@ -151,7 +151,7 @@ export function pageNumbers(current: number, count: number, around = 1): (number
  * then ‹ Previous, the page numbers (the current one highlighted) and Next ›. On phones the
  * buttons are icons, 44px square, with fewer numbers. top: a compact copy above a long page.
  */
-export function Pager({ offset, limit, total, onChange, top }: { offset: number; limit: number; total: number; onChange: (offset: number) => void; top?: boolean }) {
+export function Pager({ offset, limit, total, onChange, top, list }: { offset: number; limit: number; total: number; onChange: (offset: number) => void; top?: boolean; list?: string }) {
   if (total === 0) return null
   if (top && Math.min(limit, total - offset) <= 25) return null
   const last = Math.min(offset + limit, total)
@@ -164,7 +164,7 @@ export function Pager({ offset, limit, total, onChange, top }: { offset: number;
       : <button key={page} type="button" className={page === current ? 'btn sm pager-page on' : 'btn sm pager-page'}
         aria-label={en.pager.page(page)} aria-current={page === current ? 'page' : undefined} onClick={() => go(page)}>{page}</button>)}
   </span>
-  return <nav className={top ? 'pager pager-top' : 'pager'} aria-label={top ? en.pager.labelTop : en.pager.label}>
+  return <nav className={top ? 'pager pager-top' : 'pager'} aria-label={list ? (top ? en.pager.labelTopOf(list) : en.pager.labelOf(list)) : top ? en.pager.labelTop : en.pager.label}>
     <span className="pager-count" role={top ? undefined : 'status'}>{en.pager.range(offset + 1, last, total)}</span>
     {!top && <label className="pager-size">{en.pager.perPage}
       <select value={limit} onChange={(event) => setPageSize(Number(event.target.value))}>
@@ -186,21 +186,53 @@ export function Pager({ offset, limit, total, onChange, top }: { offset: number;
  * Every row stays in the table, so printing prints them all: rows off the page are only hidden
  * on screen (class off-page).
  */
-export function usePagedRows(total: number, reset: string) {
-  return pageOf(usePage(reset), total)
+export function usePagedRows(total: number, reset: string, list?: string) {
+  return pageOf(usePage(reset), total, list)
 }
 
 /** usePagedRows in two halves, for a screen that returns early: usePage first, pageOf once the rows are known. */
-export function pageOf({ offset, limit, setOffset }: ReturnType<typeof usePage>, total: number) {
+export function pageOf({ offset, limit, setOffset }: ReturnType<typeof usePage>, total: number, list?: string) {
   const start = offset < total ? offset : 0
   return {
     /** The class for the row at this index: off-page when it is not on the page in view. */
     rowClass: (index: number, other?: string) => [other, index >= start && index < start + limit ? '' : 'off-page'].filter(Boolean).join(' ') || undefined,
     first: start === 0,
-    pager: <Pager offset={start} limit={limit} total={total} onChange={setOffset} />,
+    pager: <Pager offset={start} limit={limit} total={total} onChange={setOffset} list={list} />,
     /** A compact copy for above the table, shown only when the page is long. */
-    pagerTop: <Pager offset={start} limit={limit} total={total} onChange={setOffset} top />,
+    pagerTop: <Pager offset={start} limit={limit} total={total} onChange={setOffset} top list={list} />,
   }
+}
+
+/**
+ * The box round a table, which scrolls sideways when the table is wider than the screen. While it
+ * scrolls it can be reached with Tab, so the arrow keys scroll it too (WCAG 2.1.1, keyboard).
+ */
+export function TableWrap({ children, ...rest }: { children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scrolls, setScrolls] = useState(false)
+  const [name, setName] = useState('')
+  useEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const check = () => {
+      setScrolls(element.scrollWidth > element.clientWidth + 1)
+      setName(headingFor(element))
+    }
+    const observer = new ResizeObserver(check)
+    observer.observe(element)
+    if (element.firstElementChild) observer.observe(element.firstElementChild)
+    return () => observer.disconnect()
+  }, [])
+  const label = name ? en.app.scrollTableOf(name) : en.app.scrollTable
+  return <div ref={ref} className="tbl-wrap" {...(scrolls ? { tabIndex: 0, role: 'region', 'aria-label': label } : {})} {...rest}>{children}</div>
+}
+
+/** The heading a table sits under: the nearest one before it, else its panel's, so each table gets its own name. */
+function headingFor(element: HTMLElement) {
+  for (let node = element.previousElementSibling; node; node = node.previousElementSibling) {
+    if (/^H[1-6]$/.test(node.tagName)) return node.textContent?.trim() ?? ''
+  }
+  return element.closest('section')?.querySelector('h1, h2, h3')?.textContent?.trim() ?? ''
 }
 
 /** Shown in place of a list or page until its data arrives, or when it could not be loaded. */
