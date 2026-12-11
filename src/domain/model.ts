@@ -65,7 +65,11 @@ export type BillRecord = {
   cancelled?: { reason: string; on: string }
   /** FR-16, BR-6: owner corrections, oldest first. */
   corrections?: Correction[]
+  /** Cancels the owner undid, oldest first. Each keeps the cancel it undid, so the history still shows both. */
+  restored?: Restoration[]
 }
+
+export type Restoration = { cancelledOn: string; cancelReason: string; on: string; reason: string; amount: number }
 
 /** The fields the owner can correct on a bill (FR-17). days is the credit period. */
 export type BillFields = { no: string; date: string; amount: number; days: number }

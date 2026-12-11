@@ -264,7 +264,7 @@ Then four sections, 22px apart:
 
 - **Breadcrumb:** "Bills / {printed number}".
 - **Title:** "Bill {printed number}" with the status pill. The system reference sits next to it in `--muted`. The subtitle is the shop name (linked), the town and the company.
-- **Action:** + Record payment (only when there is a balance). Admin also gets Correct and Cancel bill. Cancelling asks for a reason and a confirmation.
+- **Action:** + Record payment (only when there is a balance). Admin also gets Correct and Cancel bill. Cancelling asks for a reason and a confirmation. On a cancelled bill, Admin gets **Restore bill** instead (also with a reason): the bill is owed again, and its history and the shop statement keep the cancel, then the restore.
 - **Left panel, "Amounts":**
   - Three figures: Bill amount, Received (`--ok`) and Balance (`--bad` when more than zero).
   - A 10px progress bar: cash and cleared amounts in `--ok`, cheques not yet cleared in `--warn`, with a legend underneath.

@@ -127,6 +127,64 @@ describe('bill corrections, cancellation and credit notes (step 5)', () => {
     expect(rows.map((row) => [row.action, row.reason])).toEqual([['insert', null], ['cancel', 'Wrong shop']])
   })
 
+  it('lets only the owner restore a cancelled bill, with a reason; the cancel stays in its history', async () => {
+    const customer = await shop('Restore Rooms')
+    const open = await bill(customer, 40_000)
+    await as(owner)
+    await expect(db.query('select public.restore_bill($1, $2)', [open, 'Not cancelled'])).rejects.toMatchObject({ code: '55000' })
+    await db.query('select public.cancel_bill($1, $2)', [open, 'Wrong shop'])
+    await as(clerk)
+    await expect(db.query('select public.restore_bill($1, $2)', [open, 'Cancelled by mistake'])).rejects.toMatchObject({ code: '42501' })
+
+    await as(owner)
+    await expect(db.query('select public.restore_bill($1, $2)', [open, ' '])).rejects.toMatchObject({ code: '22023' })
+    await expect(db.query('select public.restore_bill($1, $2)', ['BL-999999', 'Mistake'])).rejects.toMatchObject({ code: '22023' })
+    await db.query('select public.restore_bill($1, $2)', [open, 'Cancelled by mistake'])
+    expect(await balance(open)).toBe(40_000)
+    await expect(db.query('select public.restore_bill($1, $2)', [open, 'Again'])).rejects.toMatchObject({ code: '55000' })
+    // Owed again, so it can be paid; cancelled and restored a second time, both rounds stay in the history.
+    await as(clerk)
+    const receipt = await cash(customer, open, 5_000)
+    await as(owner)
+    await db.query('select public.reverse_payment($1, $2)', [receipt, 'Test'])
+    await db.query('select public.cancel_bill($1, $2)', [open, 'Wrong again'])
+    await db.query('select public.restore_bill($1, $2)', [open, 'Right after all'])
+    const slice = await value<Dashboard & { restorations: unknown[] }>('select public.credit_book_bill($1) as v', [open])
+    expect(slice.bills[0].cancelled).toBeNull()
+    expect(slice.restorations).toEqual([
+      { bill: open, on: today, reason: 'Cancelled by mistake', cancelledOn: today, cancelReason: 'Wrong shop', amount: 40_000 },
+      { bill: open, on: today, reason: 'Right after all', cancelledOn: today, cancelReason: 'Wrong again', amount: 40_000 },
+    ])
+    expect(((await dashboard()) as Dashboard & { restorations: { bill: string }[] }).restorations.filter((item) => item.bill === open)).toHaveLength(2)
+
+    await db.exec('reset role')
+    const { rows } = await db.query<{ action: string; reason: string }>("select action, reason from public.audit_log where entity = 'bills' and entity_id = $1 order by id", [open])
+    expect(rows.map((row) => [row.action, row.reason])).toEqual([
+      ['insert', null], ['cancel', 'Wrong shop'], ['restore', 'Cancelled by mistake'], ['cancel', 'Wrong again'], ['restore', 'Right after all'],
+    ])
+  })
+
+  it('restores a bill only while its company is active and the shop still deals with it', async () => {
+    const customer = await shop('Restore Rules')
+    const open = await bill(customer, 15_000, 3, 2)
+    await as(owner)
+    await db.query('select public.cancel_bill($1, $2)', [open, 'Wrong company'])
+    await db.exec('reset role')
+    await db.query('update public.companies set active = false where id = 2')
+    await as(owner)
+    await expect(db.query('select public.restore_bill($1, $2)', [open, 'Mistake'])).rejects.toMatchObject({ code: '55000', message: expect.stringContaining('no longer active') })
+    await db.exec('reset role')
+    await db.query('update public.companies set active = true where id = 2')
+    await db.query('update public.customer_companies set active = false where customer_id = $1 and company_id = 2', [customer])
+    await as(owner)
+    await expect(db.query('select public.restore_bill($1, $2)', [open, 'Mistake'])).rejects.toMatchObject({ code: '55000', message: expect.stringContaining('Wijaya Products') })
+    await db.exec('reset role')
+    await db.query('update public.customer_companies set active = true where customer_id = $1 and company_id = 2', [customer])
+    await as(owner)
+    await db.query('select public.restore_bill($1, $2)', [open, 'Mistake'])
+    expect(await balance(open)).toBe(15_000)
+  })
+
   it('lets owner or clerk add a credit note up to the balance; only the owner cancels one (FR-33, BR-1)', async () => {
     const customer = await shop('Returns Mart')
     const open = await bill(customer, 20_000, 10)

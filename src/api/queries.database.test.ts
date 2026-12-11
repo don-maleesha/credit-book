@@ -269,4 +269,32 @@ describe('screen queries match the screen model (NFR-1)', () => {
     await expect(db.query("select public.bill_rows_json(array['BL-000001'])")).rejects.toMatchObject({ code: '42501' })
     await as(clerk)
   })
+  it('a restored bill keeps its cancel on the statement, in the order things happened', async () => {
+    const restored = refs[6]
+    await as(owner)
+    await db.query('select public.restore_bill($1, $2)', [restored, 'Not entered twice after all'])
+    await db.query('select public.cancel_bill($1, $2)', [restored, 'Entered twice, really'])
+    await db.query('select public.restore_bill($1, $2)', [restored, 'Still needed'])
+    await as(clerk)
+    const catalog = await value<Catalog>('select public.credit_book_catalog() as v')
+    const now = ledgerQueries(ledgerFromServer(await value<Snapshot>('select public.credit_book_dashboard() as v'), catalog, today).ledger, today)
+    for (const range of [{ from: '', to: '' }, { from: today, to: '' }, { from: '', to: day(-1) }]) {
+      for (const [offset, limit] of [[0, 50], [2, 3]]) {
+        const query = { customer: shops.gamma, company: '', ...range, offset, limit }
+        expect(await server.statement(query), JSON.stringify(query)).toEqual(await now.statement(query))
+      }
+    }
+    const gamma = await server.statement({ customer: shops.gamma, company: '', from: '', to: '', offset: 0, limit: 50 })
+    expect(gamma.rows.map((line) => [line.kind, line.debit, line.credit, line.struck, line.reason])).toEqual([
+      ['bill', 70_000, 0, false, null], ['bill', 20_000, 0, false, null], ['creditNote', 0, 10_000, false, 'Damaged goods returned'], ['payment', 0, 5_000, true, null],
+      ['billCancelled', 0, 20_000, false, 'Entered twice'], ['billRestored', 20_000, 0, false, 'Not entered twice after all'],
+      ['billCancelled', 0, 20_000, false, 'Entered twice, really'], ['billRestored', 20_000, 0, false, 'Still needed'],
+      ['reversal', 5_000, 0, false, 'Wrong shop'],
+    ])
+    expect(gamma.closing).toBe(80_000)
+    // The bill and shop pages get the restores too.
+    const bill = await server.bill(restored)
+    expect(bill?.bills.find((item) => item.ref === restored)?.restored?.map((item) => item.reason)).toEqual(['Not entered twice after all', 'Still needed'])
+  })
+
 })

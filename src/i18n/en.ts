@@ -162,6 +162,7 @@ export const en = {
     duePassed: 'Payment due date passed',
     daysAgo: (days: number) => `${days} days ago`,
     cancelled: 'Bill cancelled',
+    restored: 'Bill restored',
     payments: 'Payments against this bill',
     columns: { on: 'Received on', method: 'Method', reference: 'Reference', amount: 'Amount', status: 'Cheque status' },
     chequeDate: (date: string) => `Cheque date ${date}`,
@@ -173,6 +174,14 @@ export const en = {
     cancelReason: 'Reason',
     cancelReasonMissing: 'Enter the reason for cancelling.',
     cancelDone: (no: string) => `Bill ${no} cancelled.`,
+    // A bill cancelled by mistake comes back, with a reason; the cancel stays in its history.
+    restore: 'Restore bill',
+    restoreTitle: (no: string) => `Restore bill ${no}?`,
+    restoreSummary: (shop: string, company: string, amount: string) => `${shop} · ${company} · ${amount} is owed again. The cancel stays in the bill's history and on the statement.`,
+    restoreReason: 'Reason',
+    restoreReasonMissing: 'Enter the reason for restoring.',
+    restoreDone: (no: string) => `Bill ${no} restored.`,
+    notCancelled: 'This bill is not cancelled.',
     // FR-17: a bill with payments or credit notes cannot be cancelled until they are undone.
     alreadyCancelled: 'This bill is cancelled.',
     reverseFirst: 'This bill has payments. Reverse them first.',
@@ -354,6 +363,7 @@ export const en = {
     notYetCleared: '(not yet cleared)',
     returned: (reason: string) => `Cheque returned: ${reason}`,
     cancelledLine: (reason: string) => `Bill cancelled: ${reason}`,
+    restoredLine: (reason: string) => `Bill restored: ${reason}`,
     balanceAt: (date: string) => `Balance as at ${date}`,
     // FR-40: a statement for a date range opens with what was owed before it.
     broughtForward: 'Balance brought forward',

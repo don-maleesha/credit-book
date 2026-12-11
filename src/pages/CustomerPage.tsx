@@ -56,6 +56,7 @@ export function CustomerPage() {
       case 'creditNote': return { ref: row.id, desc: <>{t.creditNoteLine(row.reason ?? '')} · {row.billNo}</> }
       case 'noteCancelled': return { ref: row.id, desc: tagged('tag bad', t.noteCancelledLine(row.reason ?? '')) }
       case 'billCancelled': return { ref: row.billNo, desc: tagged('tag', t.cancelledLine(row.reason ?? '')) }
+      case 'billRestored': return { ref: row.billNo, desc: tagged('tag', t.restoredLine(row.reason ?? '')) }
       case 'payment': return {
         ref: row.chequeNo ? t.chequeRef(row.chequeNo) : row.id,
         desc: <>{row.chequeNo ? t.chequeLine(row.bank ?? '', bills) : row.opening ? t.openingLine(bills) : t.cashLine(bills)}

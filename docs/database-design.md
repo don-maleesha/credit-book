@@ -250,6 +250,7 @@ erDiagram
    | `add_bill(...)` | staff | new bill with the next BL- number |
    | `correct_bill(...)` | owner | FR-17: printed number, date, amount, credit period, with a reason; not below what is paid |
    | `cancel_bill(text, text)` | owner | FR-17: with a reason, once its payments are reversed and credit notes cancelled |
+   | `restore_bill(text, text)` | owner | undoes a cancel made by mistake, with a reason, while the company is active and the shop still deals with it. The restore is an audit-log row (action `restore`) that keeps the cancel it undid, so the bill page and statement show both, and the bill keeps its printed number |
    | `add_credit_note(...)` | staff | FR-33: CN- reference, up to the bill's balance |
    | `cancel_credit_note(text, text)` | owner | BR-6: with a reason |
    | `record_payment(...)` | staff | cash or cheque payment, RC- receipt, oldest bill first, rest kept as shop credit, one transaction |

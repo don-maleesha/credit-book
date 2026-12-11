@@ -12,6 +12,13 @@ export async function addBill(bill: BillInput): Promise<string> {
   return data
 }
 
+/** Owner only: undoes a cancel, with a reason. The cancel stays in the bill's history (migration 202612160001). */
+export async function restoreBill(reference: string, reason: string) {
+  if (!client) throw new Error('Supabase is not configured.')
+  const { error } = await client.rpc('restore_bill', { bill_reference: reference, reason })
+  if (error) throw friendly(error, 'Only the owner can restore a bill.', 'Could not restore the bill. Check your connection and try again.')
+}
+
 /** FR-17, owner only. */
 export async function correctBill(reference: string, bill: { billNo: string; billDate: string; amount: number; creditPeriod: number }, reason: string) {
   if (!client) throw new Error('Supabase is not configured.')

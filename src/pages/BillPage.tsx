@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { DateText, Pill, TableWrap, Waiting } from '../components/ui'
 import { CancelCreditNoteForm, CorrectBillForm, CreditNoteForm, describeChanges } from '../forms/BillForms'
-import { CancelBillForm, ReversePaymentForm } from '../forms/ConfirmForms'
+import { CancelBillForm, RestoreBillForm, ReversePaymentForm } from '../forms/ConfirmForms'
 import { formatDate, formatMoney } from '../domain/format'
 import { en } from '../i18n/en'
 import { useWorkspace } from '../shell/workspace'
@@ -20,6 +20,7 @@ export function BillPage() {
   const store = useStore()
   const workspace = useWorkspace()
   const [cancelling, setCancelling] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   const [reversing, setReversing] = useState<Payment | null>(null)
   const [open, setOpen] = useState<'correct' | 'note' | CreditNote | null>(null)
   // NFR-1: just this bill, with every payment and credit note on it.
@@ -53,6 +54,11 @@ export function BillPage() {
     if (note.cancelled) events.push({ d: note.cancelled.on, text: t.creditNoteCancelled(note.id), note: note.cancelled.reason, tone: 'bad' })
   }
   if (bill.balance > 0 && bill.late > 0) events.push({ d: bill.due, text: t.duePassed, note: t.daysAgo(bill.late), tone: 'bad' })
+  // A cancel the owner undid stays in the history, followed by the restore.
+  for (const item of bill.restored ?? []) {
+    events.push({ d: item.cancelledOn, text: t.cancelled, note: item.cancelReason, tone: 'bad' })
+    events.push({ d: item.on, text: t.restored, note: item.reason, tone: 'acc' })
+  }
   if (bill.cancelled) events.push({ d: bill.cancelled.on, text: t.cancelled, note: bill.cancelled.reason, tone: 'bad' })
   events.sort((a, b) => ((a.d ?? '') < (b.d ?? '') ? -1 : (a.d ?? '') > (b.d ?? '') ? 1 : 0))
 
@@ -67,6 +73,8 @@ export function BillPage() {
           <button type="button" className="btn danger" onClick={() => setCancelling(true)}>{t.cancel}</button>
           <button type="button" className="btn" onClick={() => setOpen('correct')}>{t.correct}</button>
         </>}
+        {store.can.cancelBill && store.user.isOwner && bill.status === 'Cancelled' &&
+          <button type="button" className="btn" onClick={() => setRestoring(true)}>{t.restore}</button>}
         {bill.balance > 0 && <button type="button" className="btn" onClick={() => setOpen('note')}>{t.addCreditNote}</button>}
         {bill.balance > 0 && <button type="button" className="btn primary" onClick={() => workspace.openPayment({ bill: bill.ref })}>{en.common.recordPayment}</button>}
       </span>
@@ -135,5 +143,6 @@ export function BillPage() {
     {open && typeof open === 'object' && <CancelCreditNoteForm note={open} bill={bill} onClose={() => setOpen(null)} />}
     {reversing && <ReversePaymentForm payment={reversing} onClose={() => setReversing(null)} />}
     {cancelling && <CancelBillForm bill={bill} shop={customer.name} onClose={() => setCancelling(false)} />}
+    {restoring && <RestoreBillForm bill={bill} shop={customer.name} onClose={() => setRestoring(false)} />}
   </>
 }

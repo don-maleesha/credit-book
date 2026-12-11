@@ -73,12 +73,18 @@ export function ledgerFromSnapshot(snapshot: Snapshot, shops: Customer[], today:
   for (const item of snapshot.corrections ?? []) {
     corrections.set(item.bill, [...(corrections.get(item.bill) ?? []), { on: item.on, reason: item.reason ?? '', before: fields(item.before), after: fields(item.after) }])
   }
+  const restored = new Map<string, NonNullable<BillRecord['restored']>>()
+  for (const item of snapshot.restorations ?? []) {
+    restored.set(item.bill, [...(restored.get(item.bill) ?? []),
+      { cancelledOn: item.cancelledOn, cancelReason: item.cancelReason ?? '', on: item.on, reason: item.reason ?? '', amount: item.amount }])
+  }
   const records: BillRecord[] = snapshot.bills.map((bill) => ({
     ref: bill.reference, no: bill.billNo ?? bill.reference, company: bill.company,
     customer: bill.customerId ? String(bill.customerId) : shopKey(bill.shop),
     date: bill.billDate, due: bill.dueDate, amount: bill.amount,
     cancelled: bill.cancelled ?? undefined,
     corrections: corrections.get(bill.reference),
+    restored: restored.get(bill.reference),
   }))
   const billOf = new Map(records.map((bill) => [bill.ref, bill]))
   const grouped = new Map<string, Payment>()
