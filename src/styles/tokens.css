@@ -1,19 +1,20 @@
 /* Design tokens: docs/credit-book-design.md section 3. Components use only these variables.
-   Contrast fixes (WCAG AA, checked by src/design.test.ts) differ from the spec hex:
-   --muted #6b7385 -> #626a7c, --ok #2f855a -> #277650, --warn #b26a00 -> #a15f00, --bad #c2413a -> #bb3d36. */
+   Navy is the brand colour (buttons, links, menu). Green, amber and red are only for status, so a
+   button never looks like a status. --ok-fill is emerald for bars and dots; it is too pale for
+   words (2.5:1 on white), which use the darker --ok. WCAG AA is checked by src/design.test.ts. */
 :root {
-  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f6; --line: #e4e7ed;
-  --fg: #1c2230; --muted: #626a7c;
-  --accent: #3b5bdb; --accent-strong: #2f4bc0; --accent-soft: #eceffd; --accent-fg: #ffffff;
-  --ok: #277650; --ok-soft: #e8f5ee;
-  --warn: #a15f00; --warn-soft: #fdf3e1;
-  --bad: #bb3d36; --bad-soft: #fcecea;
-  --info: #3b5bdb; --info-soft: #eceffd;
-  --neutral: #5b6477; --neutral-soft: #eef0f4;
-  --bar-a: #3b5bdb; --bar-b: #e8877e;
-  --shadow: 0 1px 2px rgba(28, 34, 48, .04), 0 6px 24px rgba(28, 34, 48, .05);
+  --bg: #f8fafc; --surface: #ffffff; --surface-2: #f1f5f9; --line: #e2e8f0;
+  --fg: #0f172a; --muted: #55637a;
+  --accent: #1b3a5c; --accent-strong: #0b2545; --accent-soft: #e6edf5; --accent-fg: #ffffff;
+  --ok: #047857; --ok-soft: #ecfdf5; --ok-fill: #10b981;
+  --warn: #a84b08; --warn-soft: #fffbeb;
+  --bad: #b91c1c; --bad-soft: #fef2f2;
+  --info: #1d4ed8; --info-soft: #e8f0fe;
+  --neutral: #475569; --neutral-soft: #eef2f6;
+  --bar-a: #1b3a5c; --bar-b: #e8877e;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 24px rgba(15, 23, 42, .05);
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, .25);
-  --scrim: rgba(10, 20, 17, .45);
+  --scrim: rgba(15, 23, 42, .5);
   --font-head: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -26,24 +27,24 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #12151c; --surface: #191d26; --surface-2: #212633; --line: #2b3140;
-    --fg: #e6e9f0; --muted: #98a0b3;
-    --accent: #8ea2ff; --accent-strong: #a9b8ff; --accent-soft: #232a45; --accent-fg: #0e1220;
-    --ok: #6cc596; --ok-soft: #1a2e24; --warn: #e5b25c; --warn-soft: #342914;
-    --bad: #f08a82; --bad-soft: #3a1f1e; --info: #8ea2ff; --info-soft: #232a45;
-    --neutral: #aab2c3; --neutral-soft: #262b37;
-    --bar-a: #8ea2ff; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --bg: #0b1220; --surface: #121c2e; --surface-2: #1a273d; --line: #2a3a52;
+    --fg: #e2e8f0; --muted: #9aa8bd;
+    --accent: #a9c7ea; --accent-strong: #c6dbf4; --accent-soft: #1f3352; --accent-fg: #0b2545;
+    --ok: #4ade9f; --ok-soft: #0f2f27; --ok-fill: #10b981; --warn: #f5bd5c; --warn-soft: #352a12;
+    --bad: #f59a93; --bad-soft: #3b1f21; --info: #7db0ff; --info-soft: #1a2f55;
+    --neutral: #b0bccd; --neutral-soft: #253247;
+    --bar-a: #a9c7ea; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #12151c; --surface: #191d26; --surface-2: #212633; --line: #2b3140;
-  --fg: #e6e9f0; --muted: #98a0b3;
-  --accent: #8ea2ff; --accent-strong: #a9b8ff; --accent-soft: #232a45; --accent-fg: #0e1220;
-  --ok: #6cc596; --ok-soft: #1a2e24; --warn: #e5b25c; --warn-soft: #342914;
-  --bad: #f08a82; --bad-soft: #3a1f1e; --info: #8ea2ff; --info-soft: #232a45;
-  --neutral: #aab2c3; --neutral-soft: #262b37;
-  --bar-a: #8ea2ff; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  --bg: #0b1220; --surface: #121c2e; --surface-2: #1a273d; --line: #2a3a52;
+  --fg: #e2e8f0; --muted: #9aa8bd;
+  --accent: #a9c7ea; --accent-strong: #c6dbf4; --accent-soft: #1f3352; --accent-fg: #0b2545;
+  --ok: #4ade9f; --ok-soft: #0f2f27; --ok-fill: #10b981; --warn: #f5bd5c; --warn-soft: #352a12;
+  --bad: #f59a93; --bad-soft: #3b1f21; --info: #7db0ff; --info-soft: #1a2f55;
+  --neutral: #b0bccd; --neutral-soft: #253247;
+  --bar-a: #a9c7ea; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
   color-scheme: dark;
 }

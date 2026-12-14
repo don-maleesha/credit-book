@@ -97,7 +97,7 @@ describe('colour tokens meet WCAG AA contrast (UX-1)', () => {
   const pairs: [string, string][] = [
     ['fg', 'bg'], ['fg', 'surface'], ['fg', 'surface-2'],
     ['muted', 'bg'], ['muted', 'surface'], ['muted', 'surface-2'],
-    ['accent', 'surface'], ['accent', 'bg'], ['accent-strong', 'surface'], ['accent-fg', 'accent'],
+    ['accent', 'surface'], ['accent', 'bg'], ['accent-strong', 'surface'], ['accent-fg', 'accent'], ['accent-fg', 'accent-strong'], ['accent', 'accent-soft'],
     ['ok', 'ok-soft'], ['info', 'info-soft'], ['warn', 'warn-soft'], ['bad', 'bad-soft'], ['neutral', 'neutral-soft'],
     ['warn', 'surface'], ['bad', 'surface'], ['ok', 'surface'],
     ['surface', 'bad'], ['bg', 'fg'],
