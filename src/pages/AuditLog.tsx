@@ -55,6 +55,8 @@ function Record({ entry }: { entry: AuditEntry }) {
   if (entry.entity === 'customers' || entry.entity === 'customer_companies') return <>{name} <Link to={`/customers/${encodeURIComponent(id)}`}>{shop || id}</Link></>
   if (entry.entity === 'allocations' && typeof row.bill_reference === 'string') return <>{name} <span className="mono">{id}</span>
     <span className="sub"><Link to={`/bills/${encodeURIComponent(row.bill_reference)}`}>{row.bill_reference}</Link></span></>
+  // A user's id means nothing to the reader; their name does.
+  if (entry.entity === 'staff_members') return <>{name} {[row.name, row.username].find((text) => typeof text === 'string' && text) ?? <span className="mono">{id}</span>}</>
   return <>{name} <span className="mono">{id}</span></>
 }
 

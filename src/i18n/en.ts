@@ -690,9 +690,9 @@ export const en = {
   // FR-46
   audit: {
     title: 'Audit log',
-    subtitle: 'Every change to shops, bills, payments, cheques and settings: who made it, when, and what it was before and after. It cannot be edited.',
+    subtitle: 'Every change to shops, bills, payments, cheques, settings and users: who made it, when, and what it was before and after. It cannot be edited.',
     record: 'Record',
-    recordPlaceholder: 'Reference, bill number or shop name',
+    recordPlaceholder: 'Reference, bill number, shop or user name',
     kind: 'Kind',
     allKinds: 'All kinds',
     user: 'User',
@@ -705,11 +705,12 @@ export const en = {
     entities: {
       bills: 'Bill', payments: 'Payment', allocations: 'Payment on bill', cheques: 'Cheque', customers: 'Shop',
       customer_companies: 'Shop company', companies: 'Company', banks: 'Bank', app_settings: 'Setting',
-      credit_notes: 'Credit note', import_batches: 'Import',
+      credit_notes: 'Credit note', import_batches: 'Import', staff_members: 'User',
     } as Record<string, string>,
     actions: {
       insert: 'Added', update: 'Changed', delete: 'Removed', correct: 'Corrected', cancel: 'Cancelled', reverse: 'Reversed',
       import: 'Imported', 'cheque deposited': 'Deposited', 'cheque cleared': 'Cleared', 'cheque bounced': 'Bounced',
+      deactivate: 'Deactivated', reactivate: 'Reactivated', 'password reset': 'Password reset', 'password changed': 'Password changed',
     } as Record<string, string>,
     reason: (text: string) => `Reason: ${text}`,
     empty: 'No changes match these filters.',

@@ -120,7 +120,7 @@ Go through this before the live site holds real balances, and again when staff c
 - [ ] Sign-ups are off ("Allow new users to sign up"), and anonymous sign-ins are off. Staff accounts are created by the owner only.
 - [ ] Passwords are at least 10 characters and must mix letters and digits (the email provider's password settings). The local database allows 6, for convenience.
 - [ ] Every person has their own account; no shared logins. Only the owner's account has the role `owner` in `public.staff`.
-- [ ] When someone leaves, delete their row from `public.staff`: every database call checks it, so their access stops at once, even if they are still signed in. Then delete the account under Authentication > Users.
+- [ ] When someone leaves, deactivate them; never delete them. Until the Users page is built: `update public.staff_members set active = false where user_id = '<their id>';`. Every database call checks it, so their access stops at once, even if they are still signed in, and their name stays on what they recorded.
 - [ ] The secret key (`sb_secret_...` or `service_role`) is never put in Cloudflare, the browser, `.env.local` of a shared machine, or git. The browser only ever gets the publishable key.
 
 **Cloudflare Pages.**
