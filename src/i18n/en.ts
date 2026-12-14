@@ -56,6 +56,7 @@ export const en = {
     needAttention: (count: number) => `${count} need attention`,
   },
   roles: { owner: 'Owner', clerk: 'Office clerk' },
+  theme: { label: 'Theme', system: 'System', light: 'Light', dark: 'Dark' },
   topbar: {
     company: 'Company',
     allCompanies: 'All companies',

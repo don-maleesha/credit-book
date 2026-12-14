@@ -73,7 +73,7 @@ Navy is the brand colour (buttons, links, menu) on a tinted near-white page. Gre
 
 ### 3.2 Dark
 
-Apply under `@media (prefers-color-scheme: dark)` and under `[data-theme="dark"]` (for a manual toggle), with `color-scheme: dark`.
+The user chooses **System** (the default: follows the device), **Light** or **Dark**, kept in that browser. The switch is in the side menu, at the foot of each page on phones, and on the sign-in page. Light and Dark set `data-theme` on `<html>`; System sets nothing. Dark applies under `@media screen and (prefers-color-scheme: dark)` and under `[data-theme="dark"]`, with `color-scheme: dark`. Printing always uses the light colours.
 
 | Token | Hex |
 |---|---|
@@ -93,7 +93,7 @@ Apply under `@media (prefers-color-scheme: dark)` and under `[data-theme="dark"]
 | `--bar-a` / `--bar-b` | `#a9c7ea` / `#f08a82` |
 | `--shadow` | `0 1px 2px rgba(0,0,0,.3)` |
 
-The modal backdrop is `rgba(10,20,17,.45)` in both themes.
+The modal backdrop is `rgba(15,23,42,.5)` in both themes.
 
 ### 3.3 Status pills
 

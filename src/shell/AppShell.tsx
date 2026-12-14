@@ -1,4 +1,3 @@
-import { useRef, type KeyboardEvent } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { Icon, type IconName } from '../components/Icon'
 import { useToast } from '../components/Toast'
@@ -9,6 +8,8 @@ import { useStore } from '../store'
 import { useSummary } from '../store/query'
 import { useCompany } from './company'
 import { reportPaths } from '../pages/ReportBar'
+import { Segmented } from './Segmented'
+import { ThemeSwitcher } from './ThemeSwitcher'
 
 type MenuItem = { to: string; label: string; short?: string; icon: IconName }
 
@@ -53,6 +54,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
           ? <div className="proto">{en.app.demoNote}<br /><button type="button" onClick={() => { store.reset?.(); toast(en.app.demoResetDone) }}>{en.app.demoReset}</button></div>
           : <div className="rail-user"><span><b>{store.user.name}</b><br />{store.user.isOwner ? en.roles.owner : en.roles.clerk}</span>
             {onSignOut && <button type="button" className="btn" onClick={onSignOut}>{en.topbar.signOut}</button>}</div>}
+        <ThemeSwitcher />
       </aside>
       <main style={{ minWidth: 0 }}>
         <div className="topbar">
@@ -65,6 +67,8 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
           <span className="today">{en.topbar.today(formatDate(store.today))}</span>
         </div>
         <Outlet />
+        {/* Phones have no side menu, so the theme sits at the foot of the page. */}
+        <footer className="mobile-foot"><ThemeSwitcher /></footer>
       </main>
     </div>
     {/* Phones keep five tabs (six do not fit at 13px); the owner reaches Settings from the top bar. */}
@@ -72,26 +76,8 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   </>
 }
 
-/** Segmented radio group: arrow keys move the selection (design spec section 8). */
 function CompanySwitcher() {
   const { companies, company, setCompany } = useCompany()
-  const options = ['', ...companies]
-  const buttons = useRef<(HTMLButtonElement | null)[]>([])
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
-    if (!step) return
-    event.preventDefault()
-    const next = (options.indexOf(company) + step + options.length) % options.length
-    setCompany(options[next])
-    buttons.current[next]?.focus()
-  }
-
-  return <div className="seg-wrap"><div className="seg" role="radiogroup" aria-labelledby="coLabel" onKeyDown={onKeyDown}>
-    {options.map((value, index) => <button key={value || 'all'} ref={(element) => { buttons.current[index] = element }}
-      type="button" role="radio" aria-checked={company === value} tabIndex={company === value ? 0 : -1}
-      className={company === value ? 'on' : undefined} onClick={() => setCompany(value)}>
-      {value || en.topbar.allCompanies}
-    </button>)}
-  </div></div>
+  return <Segmented aria-labelledby="coLabel" value={company} onChange={setCompany}
+    options={['', ...companies].map((value) => ({ value, label: value || en.topbar.allCompanies }))} />
 }

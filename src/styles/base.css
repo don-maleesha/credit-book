@@ -38,6 +38,10 @@ a{color:var(--accent)}
 .rail-user{display:flex;flex-direction:column;gap:8px;padding:0 6px;font-size:14px}
 .rail-user span{color:var(--muted)}
 .rail-user b{font-weight:600;overflow-wrap:anywhere}
+.theme{display:flex;flex-direction:column;gap:6px;padding:0 6px;font-size:.82rem;color:var(--muted);font-weight:600}
+.theme .seg{display:flex}
+.theme .seg button{flex:1;padding:6px 8px;font-size:.82rem}
+.mobile-foot{display:none}
 
 .topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-block:6px 14px;margin-bottom:26px}
 .topbar .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
@@ -245,6 +249,7 @@ tr.off-page{display:none}
 @media (max-width:820px){
   .app{grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}
   .rail{display:none}
+  .mobile-foot{display:block;margin-top:28px}
   .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--surface);border-top:1px solid var(--line);
     padding:6px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 6px) max(8px,env(safe-area-inset-left,0px))}
   .tabbar a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;color:var(--muted);text-decoration:none;padding:4px 0;font-weight:500}
@@ -296,7 +301,7 @@ tr.off-page{display:none}
   .todo .n{font-size:19px}
   .big{font-size:34px}
   .timeline .dot{margin-top:5px}
-  .nav a,.seg button,.btn,.btn.sm,.search,.chip,.field input,.field select,.field textarea,.tabbar a{min-height:44px}
+  .nav a,.seg button,.theme .seg button,.btn,.btn.sm,.search,.chip,.field input,.field select,.field textarea,.tabbar a{min-height:44px}
   .modal-h button{min-width:44px;min-height:44px}
 }
 @media (max-width:560px){h1{font-size:24px}}
@@ -305,7 +310,7 @@ tr.off-page{display:none}
 .sign-in-page{min-height:100vh;display:grid;place-items:center;padding:16px 0}
 .sign-in{width:100%;max-width:400px;padding:24px;display:flex;flex-direction:column;gap:16px}
 .sign-in form{display:flex;flex-direction:column;gap:14px}
-.sign-in .brand{padding:0}
+.sign-in .brand,.sign-in .theme{padding:0}
 .sign-in .error{color:var(--bad);margin:0;font-weight:500}
 
 /* Opening-balance import (FR-47) and the audit log (FR-46). */

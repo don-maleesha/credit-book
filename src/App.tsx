@@ -21,6 +21,7 @@ import { Settings } from './pages/Settings'
 import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
+import { ThemeSwitcher } from './shell/ThemeSwitcher'
 import { StoreProvider, useDemoStore, type Store } from './store'
 import { usePulse } from './store/pulse'
 import {
@@ -238,6 +239,7 @@ function SignIn({ notice = '' }: { notice?: string }) {
         <button className="btn primary" disabled={pending}>{pending ? en.signIn.pending : en.signIn.submit}</button>
         {message && <p className="error" role="alert">{message}</p>}
       </form>
+      <ThemeSwitcher />
     </section>
   </main>
 }
