@@ -194,18 +194,18 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap. It fills the wind
      - Cheques shows the number of cheques that are ready to deposit (the cheque date has arrived and they are still in hand).
      - On phones the same counts sit on the tab bar icons (FR-39), shown as 99+ above 99.
      - The counts and the dashboard refresh after every save, every 5 minutes, and when the user comes back to the app.
-3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. Put the signed-in user's name and role, and Sign out, at the bottom of the menu instead.
+3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. The signed-in user is at the top right of the top bar instead: a button with their initial and name opens a small panel with the full name, the role and, last and set apart, Sign out. On phones the panel opens above the tab bar, within reach of a thumb.
 
 **Top bar** (above the main column). It is sticky at the top, has the `--bg` background, 6px top and 14px bottom padding, and a 26px margin below. From left to right:
 - The label "COMPANY" (0.72rem uppercase, `--muted`; 13px below 760px).
 - The **company switcher**: a segmented control with a `--surface-2` track, radius 9px and 3px padding. The buttons are "All companies" followed by one button per company. The selected button has a `--surface` background, `--shadow`, `--fg` text and weight 600. The others are `--muted`. The switcher scrolls sideways inside its own container if it is too wide.
-- On the right: "Today, dd/mm/yyyy" in `--muted`.
+- On the right: "Today, dd/mm/yyyy" in `--muted`, then the signed-in user's button, always last.
 
 **The company switcher filters every screen:** the dashboard, bills, cheques, customers (only shops that deal with that company), the statement and ageing. It also preselects the company in the New bill and Record payment forms. Keep the choice while the user moves between screens.
 
 ### 6.2 Phone (820px or narrower)
 
-- The left menu is hidden. The top bar shows a small brand (a 28px "CB" square with "Credit Book"), then the company switcher on a full-width row below it. The date is hidden.
+- The left menu is hidden. The top bar shows a small brand (a 28px "CB" square with "Credit Book"), Settings for the owner and the signed-in user's button (only the initial at 480px or less), then the company switcher on a full-width row below it. The date is hidden.
 - A **bottom tab bar** is fixed to the bottom. It has a `--surface` background with a 1px `--line` top border, and adds the safe-area inset to its bottom padding. It has five equal tabs: a 20px icon over a text label (Dashboard, Bills, Cheques, Customers, Reports). The active tab is `--accent` and the others are `--muted`. Below 760px each tab is at least 44px tall, with a 13px label.
 - Add bottom padding to the page of the bar height plus 84px, so the bar never covers content.
 

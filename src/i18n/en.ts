@@ -61,6 +61,8 @@ export const en = {
     company: 'Company',
     allCompanies: 'All companies',
     today: (date: string) => `Today, ${date}`,
+    account: 'Signed in as',
+    accountDetails: 'Your account',
     signOut: 'Sign out',
     signOutFailed: 'Could not sign out. Try again.',
   },

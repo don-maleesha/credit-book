@@ -8,6 +8,7 @@ import { useStore } from '../store'
 import { useSummary } from '../store/query'
 import { useCompany } from './company'
 import { reportPaths } from '../pages/ReportBar'
+import { AccountMenu } from './AccountMenu'
 import { Segmented } from './Segmented'
 import { ThemeSwitcher } from './ThemeSwitcher'
 
@@ -50,18 +51,14 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
       <aside className="rail">
         <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b><small>{store.distributor}</small></div></div>
         <nav className="nav" aria-label={en.nav.menu}>{items.map((item) => link(item, false))}</nav>
-        {store.demo
-          ? <div className="proto">{en.app.demoNote}<br /><button type="button" onClick={() => { store.reset?.(); toast(en.app.demoResetDone) }}>{en.app.demoReset}</button></div>
-          : <div className="rail-user"><span><b>{store.user.name}</b><br />{store.user.isOwner ? en.roles.owner : en.roles.clerk}</span>
-            {onSignOut && <button type="button" className="btn" onClick={onSignOut}>{en.topbar.signOut}</button>}</div>}
+        {store.demo && <div className="proto">{en.app.demoNote}<br /><button type="button" onClick={() => { store.reset?.(); toast(en.app.demoResetDone) }}>{en.app.demoReset}</button></div>}
         <ThemeSwitcher />
       </aside>
       <main style={{ minWidth: 0 }}>
         <div className="topbar">
           <div className="mobile-brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><b>{en.app.name}</b>
-            {(onSignOut || store.user.isOwner) && <span className="mobile-links">
-              {store.user.isOwner && <NavLink to="/settings" className="btn sm">{en.nav.settings}</NavLink>}
-              {onSignOut && <button type="button" className="btn sm" onClick={onSignOut}>{en.topbar.signOut}</button>}</span>}</div>
+            {store.user.isOwner && <NavLink to="/settings" className="btn sm mobile-links">{en.nav.settings}</NavLink>}</div>
+          {onSignOut && <AccountMenu onSignOut={onSignOut} />}
           <span className="lbl" id="coLabel">{en.topbar.company}</span>
           <CompanySwitcher />
           <span className="today">{en.topbar.today(formatDate(store.today))}</span>
