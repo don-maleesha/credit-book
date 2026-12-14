@@ -34,6 +34,7 @@ A screen asks a question or saves a change; the answer comes from a function in 
 | `src/assets/images` | Logos used inside the app. The menu and sign-in page use the two `credit-book-icon` files; the two `credit-book-logo` files (with the name) are for later use |
 | `public` | Files that need a fixed web address: browser tab and phone icons, `site.webmanifest` (lets people install the app), the link preview picture and `theme.js` |
 | `supabase/migrations` | The tables and the database functions, one file per change, applied in name order |
+| `supabase/functions/users` | The one piece of server code: creates staff logins and resets passwords, because only a server may hold the secret key |
 | `docs` | The SRS, the design spec, the prototype and the database design |
 
 Tests sit next to the code they check (`*.test.ts`); `*.database.test.ts` run the real migrations in an in-memory PostgreSQL (PGlite), so `npm test` needs no Docker.
@@ -58,7 +59,7 @@ These are the steps `npm run setup` does for you.
 
    This applies every file in `supabase/migrations` and creates the tables. No data is added; the tables start empty.
 
-   Only the database, sign-in and API run. Studio, storage, realtime and the other extras are switched off in `supabase/config.jsonc`.
+   Only the database, sign-in, API and the `users` function run. Studio, storage, realtime and the other extras are switched off in `supabase/config.jsonc`.
 
 3. Create your own staff account. Sign-ups are off, so add it with the secret key that `npx supabase status` prints:
 
@@ -96,6 +97,7 @@ Everyday database commands:
 
 - `npx supabase db reset` wipes your local data, including your account, and reapplies the migrations. `npx supabase migration up` applies only new migrations and keeps your data.
 - `npx supabase stop` stops the database and keeps your data. `npx supabase start` brings it back.
+- If Settings > Users says it could not reach the user service, the database was started before that function existed: run `npx supabase stop`, then `npx supabase start`. Your data is kept.
 - To browse the tables, connect pgAdmin or another Postgres tool to `127.0.0.1`, port `54322`, database `postgres`, user `postgres`, password `postgres`.
 
 Each developer has their own local database. Share changes as migration files in git, never as database copies, and keep `.env.local` out of git. The local keys are Supabase's standard local defaults.
@@ -105,7 +107,7 @@ With both Supabase variables left empty, the app runs in test mode with no datab
 ## Configure Supabase and Cloudflare Pages
 
 1. Create a Supabase project. Apply the SQL files in supabase/migrations in filename order to an empty project, or link it and run `npx supabase db push`. Do not apply seed.sql to it.
-2. Disable public sign-ups in Supabase Auth. Provision users in Supabase, then add each user's Auth UUID to public.staff with the role owner or clerk. Both roles can add shops and bills and record cash payments. Only the owner can specify shop credit terms.
+2. Disable public sign-ups in Supabase Auth. Publish the function that creates logins: `npx supabase functions deploy users`. Create the first owner in Supabase (Authentication > Users) and add their Auth UUID to public.staff with the role owner; they add everyone else in Settings > Users. Both roles can add shops and bills and record cash payments. Only the owner can specify shop credit terms.
 3. Use only the publishable key in the browser, never the secret key.
 4. Connect the GitHub repo in Cloudflare Pages. Set the build command to npm run build and the output directory to dist. Set NODE_VERSION to 22 and configure both VITE_ variables. Do not set VITE_DEV_EMAIL or VITE_DEV_PASSWORD there. A deployment without the Supabase variables runs in test mode with no database.
 5. In `index.html`, change `og:image` to the full address (`https://<your site>/og-image.png`), or WhatsApp shows no picture when the link is shared.
@@ -120,7 +122,7 @@ Go through this before the live site holds real balances, and again when staff c
 - [ ] Sign-ups are off ("Allow new users to sign up"), and anonymous sign-ins are off. Staff accounts are created by the owner only.
 - [ ] Passwords are at least 10 characters and must mix letters and digits (the email provider's password settings). The local database allows 6, for convenience.
 - [ ] Every person has their own account; no shared logins. Only the owner's account has the role `owner` in `public.staff`.
-- [ ] When someone leaves, deactivate them; never delete them. Until the Users page is built: `update public.staff_members set active = false where user_id = '<their id>';`. Every database call checks it, so their access stops at once, even if they are still signed in, and their name stays on what they recorded.
+- [ ] When someone leaves, deactivate them in Settings > Users; there is no delete. Every database call checks it, so their access stops at once, even if they are still signed in, and their name stays on what they recorded.
 - [ ] Decide on the Supabase Pro plan. The app signs people out after 8 hours without activity, but only in their own browser. On Pro, also set the inactivity timeout to 8 hours (Authentication > Sessions), so the server refuses an old session copied elsewhere.
 - [ ] The secret key (`sb_secret_...` or `service_role`) is never put in Cloudflare, the browser, `.env.local` of a shared machine, or git. The browser only ever gets the publishable key.
 

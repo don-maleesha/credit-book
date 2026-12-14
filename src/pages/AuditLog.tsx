@@ -13,7 +13,7 @@ import { SettingsTabs } from './SettingsTabs'
 const t = en.audit
 
 // Bookkeeping columns every table has; the log shows what the change was about instead.
-const hidden = new Set(['created_at', 'created_by', 'updated_at', 'updated_by', 'recorded_at', 'recorded_by', 'request_id', 'request_payload', 'import_batch_id'])
+const hidden = new Set(['created_at', 'created_by', 'updated_at', 'updated_by', 'recorded_at', 'recorded_by', 'request_id', 'request_payload', 'import_batch_id', 'user_id'])
 const money = new Set(['amount', 'credit_limit'])
 
 function show(field: string, value: unknown): string {

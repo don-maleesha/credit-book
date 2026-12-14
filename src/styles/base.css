@@ -79,7 +79,7 @@ a{color:var(--accent)}
 .btn.sm{padding:4px 10px;font-size:.8rem;border-radius:6px}
 
 .btn.danger{color:var(--bad)}
-.btn:disabled{opacity:.6;cursor:default}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.6;cursor:default}
 
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}

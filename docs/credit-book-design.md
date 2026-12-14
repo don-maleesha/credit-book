@@ -423,7 +423,14 @@ Three pages under the one Reports menu item, with chip tabs at the top: Ageing, 
 
 ### 7.10 Settings (owner only)
 
-Chip tabs at the top, as on Reports: **Companies and banks**, **Opening balances**, **Audit log**.
+Chip tabs at the top, as on Reports: **Companies and banks**, **Users**, **Opening balances**, **Audit log**.
+
+**Users** (FR-28, FR-29):
+- A table of everyone who has ever had access, active people first: Name ("You" under your own), Signs in as, Role, Status, and Edit, Reset password, Deactivate or Reactivate. Your own row has only Edit.
+- **Add user** asks for the name, username, role (office clerk unless changed) and a first password. The username is fixed once created, and the form says so.
+- The owner types the password in plain sight and tells the person; it is never shown again. At least 10 characters, with letters and digits.
+- **Deactivate** asks first. There is no delete: the name stays on what the person recorded.
+- You cannot change your own role or deactivate yourself, so there is always an owner.
 
 **Opening balances** (FR-47), for go-live:
 - **Download template** gives an Excel workbook with a "How to fill" sheet and three sheets with their headings in row 1: Shops, Bills (open bills, with "Already paid (Rs)"), Cheques (In hand or Deposited, with "For bills"). Cheque number and bill number columns are formatted as text so Excel keeps leading zeros.

@@ -19,6 +19,7 @@ import { Customers } from './pages/Customers'
 import { Dashboard } from './pages/Dashboard'
 import { NotFound } from './pages/NotFound'
 import { Settings } from './pages/Settings'
+import { Users } from './pages/Users'
 import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
@@ -29,7 +30,7 @@ import { usePulse } from './store/pulse'
 import {
   addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, restoreBill, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   recordPayment, reversePayment, rpc, serverQueries, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
-  importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer,
+  importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer, addUser, loadUsers, resetPassword, setUserActive, updateUser,
 } from './api'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
@@ -56,6 +57,7 @@ function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void 
             <Route path="collections" element={<Collections />} />
             <Route path="bank-run" element={<BankRun />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="settings/users" element={<Users />} />
             <Route path="settings/opening" element={<OpeningBalances />} />
             <Route path="settings/audit" element={<AuditLog />} />
             <Route path="*" element={<NotFound />} />
@@ -179,6 +181,13 @@ function StaffApp({ signedInAs, onSignOut }: { signedInAs: string; onSignOut: ()
         const result = await importOpening(fileName, plan)
         await refresh()
         return result
+      },
+      userAdmin: {
+        list: loadUsers,
+        async add(user) { await addUser(user); await refresh() },
+        async update(id, name, role) { await updateUser(id, name, role); await refresh() },
+        async setActive(id, active) { await setUserActive(id, active); await refresh() },
+        async resetPassword(id, password) { await resetPassword(id, password); await refresh() },
       },
       bankAdmin: {
         async list() { return (await loadBanks()).map((bank) => ({ ...bank, id: String(bank.id) })) },

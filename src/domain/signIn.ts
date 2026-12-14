@@ -11,3 +11,7 @@ export function loginEmail(typed: string) {
 
 /** The other way round, for the screen: the hidden part is never shown. */
 export const signInName = (email: string) => (email.endsWith(usernameDomain) ? email.slice(0, -usernameDomain.length) : email)
+
+/** The same rule as the username check in the database. */
+export const validUsername = (username: string) =>
+  /^[a-z][a-z0-9]*([._-][a-z0-9]+)*$/.test(username) && username.length >= 3 && username.length <= 30

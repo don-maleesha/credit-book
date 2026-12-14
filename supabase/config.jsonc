@@ -449,8 +449,16 @@
     }
   },
 
+  "functions": {
+    "users": {
+      // Creates logins and resets passwords. The function checks the caller itself, by asking the database
+      // with the caller's own token (see supabase/functions/users/handler.ts), so the gateway does not.
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
-    "enabled": false,  // Credit Book does not use this; off to save disk and memory.
+    "enabled": true,  // Runs supabase/functions/users (Settings > Users).
     // Supported request policies: `oneshot`, `per_worker`.
     // `per_worker` (default) — enables hot reload during local development.
     // `oneshot` — fallback mode if hot reload causes issues (e.g. in large repos or with symlinks).
