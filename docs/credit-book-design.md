@@ -45,28 +45,31 @@ Copy the prototype HTML into the repo (for example `docs/credit-book-prototype.h
 
 Define every colour as a CSS custom property on `:root`. Dark mode overrides the same names. Components only use tokens, never raw hex values.
 
+Navy is the brand colour (buttons, links, menu) on a tinted near-white page. Green, amber and red are only for status, so a button never looks like a status. Dark mode uses a light blue instead of navy, which would not show.
+
 ### 3.1 Light (default)
 
 | Token | Hex | Use |
 |---|---|---|
-| `--bg` | `#f6f7f9` | Page background |
+| `--bg` | `#f8fafc` | Page background |
 | `--surface` | `#ffffff` | Cards, panels, modals, inputs on cards |
-| `--surface-2` | `#f0f2f6` | Inset areas, segmented control track, table row hover, hero side panel, bar track |
-| `--line` | `#e4e7ed` | Borders and table dividers |
-| `--fg` | `#1c2230` | Main text |
-| `--muted` | `#6b7385` | Secondary text, labels, table headers. Check AA contrast at the final sizes. |
-| `--accent` | `#3b5bdb` | Primary buttons, links, active nav, "Not yet due" bar |
-| `--accent-strong` | `#2f4bc0` | Primary button hover, active nav text |
-| `--accent-soft` | `#eceffd` | Avatar circles, light accent fills |
+| `--surface-2` | `#f1f5f9` | Inset areas, segmented control track, table row hover, hero side panel, bar track |
+| `--line` | `#e2e8f0` | Borders and table dividers |
+| `--fg` | `#0f172a` | Main text |
+| `--muted` | `#55637a` | Secondary text, labels, table headers. Check AA contrast at the final sizes. |
+| `--accent` | `#1b3a5c` | Primary buttons, links, active nav, "Not yet due" bar |
+| `--accent-strong` | `#0b2545` | Primary button hover, active nav text |
+| `--accent-soft` | `#e6edf5` | Avatar circles, light accent fills |
 | `--accent-fg` | `#ffffff` | Text on `--accent` |
-| `--ok` / `--ok-soft` | `#2f855a` / `#e8f5ee` | Paid, Cleared, credits on statements, "All clear" |
-| `--warn` / `--warn-soft` | `#b26a00` / `#fdf3e1` | Deposited, cheques to bank, due today, credit limit at 80% or more |
-| `--bad` / `--bad-soft` | `#c2413a` / `#fcecea` | Overdue, Bounced, Blacklisted, errors, credit limit over 100% |
-| `--info` / `--info-soft` | `#3b5bdb` / `#eceffd` | **Partly paid** (SRS) |
-| `--neutral` / `--neutral-soft` | `#5b6477` / `#eef0f4` | **New token for Pending** (SRS grey) and In hand cheques |
-| `--bar-a` | `#3b5bdb` | Chart: not yet due |
+| `--ok` / `--ok-soft` | `#047857` / `#ecfdf5` | Paid, Cleared, credits on statements, "All clear" |
+| `--ok-fill` | `#10b981` (both themes) | Emerald bars and dots for money received. Never for words: only 2.5:1 on white |
+| `--warn` / `--warn-soft` | `#a84b08` / `#fffbeb` | Deposited, cheques to bank, due today, credit limit at 80% or more |
+| `--bad` / `--bad-soft` | `#b91c1c` / `#fef2f2` | Overdue, Bounced, Blacklisted, errors, credit limit over 100% |
+| `--info` / `--info-soft` | `#1d4ed8` / `#e8f0fe` | **Partly paid** (SRS) |
+| `--neutral` / `--neutral-soft` | `#475569` / `#eef2f6` | **New token for Pending** (SRS grey) and In hand cheques |
+| `--bar-a` | `#1b3a5c` | Chart: not yet due |
 | `--bar-b` | `#e8877e` | Chart: overdue (a softer red so the bar does not alarm) |
-| `--shadow` | `0 1px 2px rgba(28,34,48,.04), 0 6px 24px rgba(28,34,48,.05)` | Cards, panels, active nav item |
+| `--shadow` | `0 1px 2px rgba(15,23,42,.04), 0 6px 24px rgba(15,23,42,.05)` | Cards, panels, active nav item |
 
 ### 3.2 Dark
 
@@ -74,20 +77,20 @@ Apply under `@media (prefers-color-scheme: dark)` and under `[data-theme="dark"]
 
 | Token | Hex |
 |---|---|
-| `--bg` | `#12151c` |
-| `--surface` | `#191d26` |
-| `--surface-2` | `#212633` |
-| `--line` | `#2b3140` |
-| `--fg` | `#e6e9f0` |
-| `--muted` | `#98a0b3` |
-| `--accent` / `--accent-strong` | `#8ea2ff` / `#a9b8ff` |
-| `--accent-soft` / `--accent-fg` | `#232a45` / `#0e1220` |
-| `--ok` / `--ok-soft` | `#6cc596` / `#1a2e24` |
-| `--warn` / `--warn-soft` | `#e5b25c` / `#342914` |
-| `--bad` / `--bad-soft` | `#f08a82` / `#3a1f1e` |
-| `--info` / `--info-soft` | `#8ea2ff` / `#232a45` |
-| `--neutral` / `--neutral-soft` | `#aab2c3` / `#262b37` |
-| `--bar-a` / `--bar-b` | `#8ea2ff` / `#f08a82` |
+| `--bg` | `#0b1220` |
+| `--surface` | `#121c2e` |
+| `--surface-2` | `#1a273d` |
+| `--line` | `#2a3a52` |
+| `--fg` | `#e2e8f0` |
+| `--muted` | `#9aa8bd` |
+| `--accent` / `--accent-strong` | `#a9c7ea` / `#c6dbf4` |
+| `--accent-soft` / `--accent-fg` | `#1f3352` / `#0b2545` |
+| `--ok` / `--ok-soft` | `#4ade9f` / `#0f2f27` |
+| `--warn` / `--warn-soft` | `#f5bd5c` / `#352a12` |
+| `--bad` / `--bad-soft` | `#f59a93` / `#3b1f21` |
+| `--info` / `--info-soft` | `#7db0ff` / `#1a2f55` |
+| `--neutral` / `--neutral-soft` | `#b0bccd` / `#253247` |
+| `--bar-a` / `--bar-b` | `#a9c7ea` / `#f08a82` |
 | `--shadow` | `0 1px 2px rgba(0,0,0,.3)` |
 
 The modal backdrop is `rgba(10,20,17,.45)` in both themes.

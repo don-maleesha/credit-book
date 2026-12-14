@@ -92,7 +92,7 @@ export function BillPage() {
           <i className="q" style={{ width: `${bill.clearing / bill.amount * 100}%` }} />
         </div>
         <div className="legend" style={{ marginTop: 8 }}>
-          <span><i style={{ background: 'var(--ok)' }} />{t.cashCleared} {formatMoney(bill.cleared)}</span>
+          <span><i style={{ background: 'var(--ok-fill)' }} />{t.cashCleared} {formatMoney(bill.cleared)}</span>
           <span><i style={{ background: 'var(--warn)' }} />{t.notCleared} {formatMoney(bill.clearing)}</span>
         </div>
         <dl className="meta" style={{ margin: '20px 0 0' }}>
