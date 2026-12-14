@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { en } from '../i18n/en'
 import { useStore } from '../store'
+import { ThemeSwitcher } from './ThemeSwitcher'
 
 /**
- * Who is signed in, at the top right. It opens a small panel with the full name, the role and, last
- * and set apart so it is not pressed by accident, Sign out. On phones the panel opens above the tab
- * bar, within reach of a thumb. Esc, a click elsewhere or tabbing out closes it.
+ * Who is signed in, at the top right. It opens a small panel with the full name, the role, the
+ * theme and, last and set apart so it is not pressed by accident, Sign out (not in test mode, where
+ * nobody is signed in). On phones the panel opens above the tab bar, within reach of a thumb. Esc, a click elsewhere or tabbing out closes it.
  */
-export function AccountMenu({ onSignOut }: { onSignOut: () => void }) {
+export function AccountMenu({ onSignOut }: { onSignOut?: () => void }) {
   const { user } = useStore()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -42,7 +43,8 @@ export function AccountMenu({ onSignOut }: { onSignOut: () => void }) {
     </button>
     {open && <div className="account-menu" id={id} role="group" aria-label={en.topbar.accountDetails}>
       <div className="account-who"><b>{user.name}</b><span>{role}</span></div>
-      <button type="button" className="btn" onClick={onSignOut}>{en.topbar.signOut}</button>
+      <ThemeSwitcher />
+      {onSignOut && <div className="account-out"><button type="button" className="btn" onClick={onSignOut}>{en.topbar.signOut}</button></div>}
     </div>}
   </div>
 }

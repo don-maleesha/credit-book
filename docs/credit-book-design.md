@@ -73,7 +73,7 @@ Navy is the brand colour (buttons, links, menu) on a tinted near-white page. Gre
 
 ### 3.2 Dark
 
-The user chooses **System** (the default: follows the device), **Light** or **Dark**, kept in that browser. The switch is in the side menu, at the foot of each page on phones, and on the sign-in page. Light and Dark set `data-theme` on `<html>`; System sets nothing. Dark applies under `@media screen and (prefers-color-scheme: dark)` and under `[data-theme="dark"]`, with `color-scheme: dark`. Printing always uses the light colours.
+The user chooses **System** (the default: follows the device), **Light** or **Dark**, kept in that browser. The switch is in the signed-in user's panel at the top right (section 6.1), and on the sign-in page. Light and Dark set `data-theme` on `<html>`; System sets nothing. Dark applies under `@media screen and (prefers-color-scheme: dark)` and under `[data-theme="dark"]`, with `color-scheme: dark`. Printing always uses the light colours.
 
 | Token | Hex |
 |---|---|
@@ -194,7 +194,7 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap. It fills the wind
      - Cheques shows the number of cheques that are ready to deposit (the cheque date has arrived and they are still in hand).
      - On phones the same counts sit on the tab bar icons (FR-39), shown as 99+ above 99.
      - The counts and the dashboard refresh after every save, every 5 minutes, and when the user comes back to the app.
-3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. The signed-in user is at the top right of the top bar instead: a button with their initial and name opens a small panel with the full name, the role and, last and set apart, Sign out. On phones the panel opens above the tab bar, within reach of a thumb.
+3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. The signed-in user is at the top right of the top bar instead: a button with their initial and name opens a small panel with the full name, the role, the theme switch and, last and set apart, Sign out. Test mode has the same panel without Sign out. On phones the panel opens above the tab bar, within reach of a thumb.
 
 **Top bar** (above the main column). It is sticky at the top, has the `--bg` background, 6px top and 14px bottom padding, and a 26px margin below. From left to right:
 - The label "COMPANY" (0.72rem uppercase, `--muted`; 13px below 760px).
