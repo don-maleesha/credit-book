@@ -30,7 +30,7 @@ import { usePulse } from './store/pulse'
 import {
   addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, restoreBill, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   recordPayment, reversePayment, rpc, serverQueries, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
-  importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer, addUser, loadUsers, resetPassword, setUserActive, updateUser,
+  importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer, addUser, changePassword, loadUsers, resetPassword, setUserActive, updateUser,
 } from './api'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
@@ -182,6 +182,7 @@ function StaffApp({ signedInAs, onSignOut }: { signedInAs: string; onSignOut: ()
         await refresh()
         return result
       },
+      changePassword,
       userAdmin: {
         list: loadUsers,
         async add(user) { await addUser(user); await refresh() },

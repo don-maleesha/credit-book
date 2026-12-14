@@ -104,6 +104,8 @@ export type Store = {
   bankAdmin: BankAdmin
   /** Null in test mode, where nobody signs in. */
   userAdmin: UserAdmin | null
+  /** FR-29: your own password. Null in test mode. */
+  changePassword: ((current: string, next: string) => Promise<void>) | null
   /** FR-47, owner only: shops, open bills, opening payments and cheques from the template, all or nothing. */
   importOpening(fileName: string, plan: OpeningPlan): Promise<OpeningResult>
   reset?(): void
@@ -361,6 +363,7 @@ export function useDemoStore(): Store {
         },
       },
       userAdmin: null,
+      changePassword: null,
       bankAdmin: {
         async list() {
           return state.banks.map((bank) => ({ ...bank, cheques: state.payments.filter((payment) => payment.cheque?.bank === bank.name).length }))

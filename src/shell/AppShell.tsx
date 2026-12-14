@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { Icon, type IconName } from '../components/Icon'
 import { useToast } from '../components/Toast'
@@ -8,6 +9,7 @@ import { useStore } from '../store'
 import { useSummary } from '../store/query'
 import { useCompany } from './company'
 import { reportPaths } from '../pages/ReportBar'
+import { ChangePasswordForm } from '../forms/ChangePasswordForm'
 import { AccountMenu } from './AccountMenu'
 import { Segmented } from './Segmented'
 
@@ -27,6 +29,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   const store = useStore()
   const { company } = useCompany()
   const toast = useToast()
+  const [changingPassword, setChangingPassword] = useState(false)
   const { pathname } = useLocation()
   // Reports is one menu item over several pages.
   const onReports = reportPaths.some((path) => pathname.startsWith(path))
@@ -56,7 +59,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
         <div className="topbar">
           <div className="mobile-brand"><div className="brand-mark" aria-hidden="true" /><b>{en.app.name}</b>
             {store.user.isOwner && <NavLink to="/settings" className="btn sm mobile-links">{en.nav.settings}</NavLink>}</div>
-          <AccountMenu onSignOut={onSignOut} />
+          <AccountMenu onSignOut={onSignOut} onChangePassword={store.changePassword ? () => setChangingPassword(true) : undefined} />
           <span className="lbl" id="coLabel">{en.topbar.company}</span>
           <CompanySwitcher />
           <span className="today">{en.topbar.today(formatDate(store.today))}</span>
@@ -65,6 +68,7 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
       </main>
     </div>
     {/* Phones keep five tabs (six do not fit at 13px); the owner reaches Settings from the top bar. */}
+    {changingPassword && <ChangePasswordForm onClose={() => setChangingPassword(false)} />}
     <nav className="tabbar" aria-label={en.nav.menu}>{menu.map((item) => link(item, true))}</nav>
   </>
 }

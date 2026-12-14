@@ -12,7 +12,7 @@ npm run setup
 npm run dev
 ```
 
-`npm run setup` installs the packages, starts the local database, applies the migrations, asks for an email and password for your owner account and writes `.env.local`. Then `npm run dev` opens the app at http://localhost:5173, already signed in. The tables start empty: add your own companies, shops and bills, or import opening balances in Settings.
+`npm run setup` installs the packages, starts the local database, applies the migrations, asks for a name, email and password for your owner account and writes `.env.local`. Then `npm run dev` opens the app at http://localhost:5173, already signed in. The tables start empty: add your own companies, shops and bills, or import opening balances in Settings.
 
 Running `npm run setup` again is safe: it applies only new migrations, never wipes data, and leaves an existing `.env.local` and account alone.
 
@@ -61,19 +61,19 @@ These are the steps `npm run setup` does for you.
 
    Only the database, sign-in, API and the `users` function run. Studio, storage, realtime and the other extras are switched off in `supabase/config.jsonc`.
 
-3. Create your own staff account. Sign-ups are off, so add it with the secret key that `npx supabase status` prints:
+3. Create your own owner account; add everyone else later in Settings > Users. Sign-ups are off, so add it with the secret key that `npx supabase status` prints:
 
    ```sh
    curl -X POST http://127.0.0.1:54321/auth/v1/admin/users \
      -H "apikey: <SECRET_KEY>" -H "Authorization: Bearer <SECRET_KEY>" -H "Content-Type: application/json" \
-     -d '{"email":"you@example.com","password":"choose-a-password","email_confirm":true}'
+     -d '{"email":"you@example.com","password":"choose-a-password-1","email_confirm":true}'
    ```
 
    Then give it a role, in pgAdmin's Query Tool or `docker exec -it supabase_db_credit-book psql -U postgres`:
 
    ```sql
-   insert into public.staff (user_id, role)
-   select id, 'owner' from auth.users where email = 'you@example.com';   -- or 'clerk'
+   insert into public.staff_members (user_id, role, name)
+   select id, 'owner', 'Your Name' from auth.users where email = 'you@example.com';
    ```
 
 4. Copy `.env.example` to `.env.local` and fill it in. `npx supabase status` prints the URL and key again.
@@ -82,7 +82,7 @@ These are the steps `npm run setup` does for you.
    VITE_SUPABASE_URL=http://127.0.0.1:54321
    VITE_SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY printed by npx supabase start>
    VITE_DEV_EMAIL=you@example.com
-   VITE_DEV_PASSWORD=choose-a-password
+   VITE_DEV_PASSWORD=choose-a-password-1
    ```
 
    With `VITE_DEV_EMAIL` and `VITE_DEV_PASSWORD` set, `npm run dev` signs in with that account and opens straight on the dashboard. Leave them empty to use the sign-in screen. Production builds ignore both and always show the sign-in screen.
@@ -97,7 +97,7 @@ Everyday database commands:
 
 - `npx supabase db reset` wipes your local data, including your account, and reapplies the migrations. `npx supabase migration up` applies only new migrations and keeps your data.
 - `npx supabase stop` stops the database and keeps your data. `npx supabase start` brings it back.
-- If Settings > Users says it could not reach the user service, the database was started before that function existed: run `npx supabase stop`, then `npx supabase start`. Your data is kept.
+- If Settings > Users says it could not reach the user service, the database was started before that function existed: run `npx supabase stop`, then `npx supabase start`. Your data is kept. Do the same after any change to `supabase/config.jsonc`.
 - To browse the tables, connect pgAdmin or another Postgres tool to `127.0.0.1`, port `54322`, database `postgres`, user `postgres`, password `postgres`.
 
 Each developer has their own local database. Share changes as migration files in git, never as database copies, and keep `.env.local` out of git. The local keys are Supabase's standard local defaults.
@@ -107,7 +107,7 @@ With both Supabase variables left empty, the app runs in test mode with no datab
 ## Configure Supabase and Cloudflare Pages
 
 1. Create a Supabase project. Apply the SQL files in supabase/migrations in filename order to an empty project, or link it and run `npx supabase db push`. Do not apply seed.sql to it.
-2. Disable public sign-ups in Supabase Auth. Publish the function that creates logins: `npx supabase functions deploy users`. Create the first owner in Supabase (Authentication > Users) and add their Auth UUID to public.staff with the role owner; they add everyone else in Settings > Users. Both roles can add shops and bills and record cash payments. Only the owner can specify shop credit terms.
+2. Disable public sign-ups in Supabase Auth. Publish the function that creates logins: `npx supabase functions deploy users`. Create the first owner in Supabase (Authentication > Users) and add their Auth UUID to public.staff_members with the role owner and their name; they add everyone else in Settings > Users. Both roles can add shops and bills and record cash payments. Only the owner can specify shop credit terms.
 3. Use only the publishable key in the browser, never the secret key.
 4. Connect the GitHub repo in Cloudflare Pages. Set the build command to npm run build and the output directory to dist. Set NODE_VERSION to 22 and configure both VITE_ variables. Do not set VITE_DEV_EMAIL or VITE_DEV_PASSWORD there. A deployment without the Supabase variables runs in test mode with no database.
 5. In `index.html`, change `og:image` to the full address (`https://<your site>/og-image.png`), or WhatsApp shows no picture when the link is shared.
@@ -120,8 +120,9 @@ Go through this before the live site holds real balances, and again when staff c
 **Supabase project (live).** `supabase/config.jsonc` sets these for the local database only; the live project keeps its own settings in the Supabase dashboard, under Authentication.
 
 - [ ] Sign-ups are off ("Allow new users to sign up"), and anonymous sign-ins are off. Staff accounts are created by the owner only.
-- [ ] Passwords are at least 10 characters and must mix letters and digits (the email provider's password settings). The local database allows 6, for convenience.
-- [ ] Every person has their own account; no shared logins. Only the owner's account has the role `owner` in `public.staff`.
+- [ ] Passwords are at least 10 characters and must mix letters and digits (the email provider's password settings).
+- [ ] "Require current password when changing" is on (the email provider's settings). Without it, someone at an unlocked computer could change the password without knowing it.
+- [ ] Every person has their own account; no shared logins. Only people who should manage users and settings have the role Owner in Settings > Users.
 - [ ] When someone leaves, deactivate them in Settings > Users; there is no delete. Every database call checks it, so their access stops at once, even if they are still signed in, and their name stays on what they recorded.
 - [ ] Decide on the Supabase Pro plan. The app signs people out after 8 hours without activity, but only in their own browser. On Pro, also set the inactivity timeout to 8 hours (Authentication > Sessions), so the server refuses an old session copied elsewhere.
 - [ ] The secret key (`sb_secret_...` or `service_role`) is never put in Cloudflare, the browser, `.env.local` of a shared machine, or git. The browser only ever gets the publishable key.

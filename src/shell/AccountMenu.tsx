@@ -5,10 +5,10 @@ import { ThemeSwitcher } from './ThemeSwitcher'
 
 /**
  * Who is signed in, at the top right. It opens a small panel with the full name, the role, the
- * theme and, last and set apart so it is not pressed by accident, Sign out (not in test mode, where
+ * theme, Change password and, last and set apart so it is not pressed by accident, Sign out (not in test mode, where
  * nobody is signed in). On phones the panel opens above the tab bar, within reach of a thumb. Esc, a click elsewhere or tabbing out closes it.
  */
-export function AccountMenu({ onSignOut }: { onSignOut?: () => void }) {
+export function AccountMenu({ onSignOut, onChangePassword }: { onSignOut?: () => void; onChangePassword?: () => void }) {
   const { user } = useStore()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -44,7 +44,13 @@ export function AccountMenu({ onSignOut }: { onSignOut?: () => void }) {
     {open && <div className="account-menu" id={id} role="group" aria-label={en.topbar.accountDetails}>
       <div className="account-who"><b>{user.name}</b><span>{role}</span></div>
       <ThemeSwitcher />
-      {onSignOut && <div className="account-out"><button type="button" className="btn" onClick={onSignOut}>{en.topbar.signOut}</button></div>}
+      {onChangePassword && <div className="account-row"><button type="button" className="btn" onClick={() => {
+        // Back to the button that stays on the page, so closing the form returns there.
+        button.current?.focus()
+        setOpen(false)
+        onChangePassword()
+      }}>{en.topbar.changePassword}</button></div>}
+      {onSignOut && <div className="account-row"><button type="button" className="btn" onClick={onSignOut}>{en.topbar.signOut}</button></div>}
     </div>}
   </div>
 }

@@ -62,6 +62,7 @@ export const en = {
     today: (date: string) => `Today, ${date}`,
     account: 'Signed in as',
     accountDetails: 'Your account',
+    changePassword: 'Change password',
     signOut: 'Sign out',
     signOutFailed: 'Could not sign out. Try again.',
   },
@@ -609,6 +610,24 @@ export const en = {
     removed: (shop: string) => `${shop} is no longer blacklisted.`,
   },
   settingsTabs: { label: 'Settings', general: 'Companies and banks', users: 'Users', opening: 'Opening balances', audit: 'Audit log' },
+  // FR-29
+  changePassword: {
+    title: 'Change password',
+    current: 'Current password',
+    next: 'New password',
+    again: 'New password again',
+    help: 'At least 10 characters, with letters and digits.',
+    submit: 'Change password',
+    noCurrent: 'Enter your current password.',
+    weak: 'The new password needs at least 10 characters, with letters and digits.',
+    different: 'The two new passwords are not the same.',
+    same: 'The new password must be different from the current one.',
+    wrong: 'The current password is not right.',
+    tooMany: 'Too many tries. Wait a few minutes, then try again.',
+    done: 'Your password was changed. Anywhere else you were signed in is now signed out.',
+    notRecorded: 'Your password was changed, but this could not be written in the audit log. Use the new password from now on.',
+    failed: 'Could not change the password. Check your connection and try again.',
+  },
   // FR-28, FR-29
   users: {
     title: 'Users',
