@@ -98,7 +98,7 @@ export const en = {
   } as Record<string, string>,
   dashboard: {
     greeting: (hour: number) => (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'),
-    allCompanies: (count: number) => `All ${numberWords[count] ?? count} companies`,
+    allCompanies: (count: number) => (count === 1 ? 'One company' : `All ${numberWords[count] ?? count} companies`),
     moneyToCollect: 'Money to collect',
     notYetDue: 'Not yet due',
     overdue: 'Overdue',
