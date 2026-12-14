@@ -48,13 +48,13 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   return <>
     <div className="app">
       <aside className="rail">
-        <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b><small>{store.distributor}</small></div></div>
+        <div className="brand"><div className="brand-mark" aria-hidden="true" /><div><b>{en.app.name}</b><small>{store.distributor}</small></div></div>
         <nav className="nav" aria-label={en.nav.menu}>{items.map((item) => link(item, false))}</nav>
         {store.demo && <div className="proto">{en.app.demoNote}<br /><button type="button" onClick={() => { store.reset?.(); toast(en.app.demoResetDone) }}>{en.app.demoReset}</button></div>}
       </aside>
       <main style={{ minWidth: 0 }}>
         <div className="topbar">
-          <div className="mobile-brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><b>{en.app.name}</b>
+          <div className="mobile-brand"><div className="brand-mark" aria-hidden="true" /><b>{en.app.name}</b>
             {store.user.isOwner && <NavLink to="/settings" className="btn sm mobile-links">{en.nav.settings}</NavLink>}</div>
           <AccountMenu onSignOut={onSignOut} />
           <span className="lbl" id="coLabel">{en.topbar.company}</span>

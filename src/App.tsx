@@ -229,7 +229,7 @@ function SignIn({ notice = '' }: { notice?: string }) {
 
   return <main className="sign-in-page">
     <section className="panel sign-in" aria-labelledby="sign-in-heading">
-      <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b></div></div>
+      <div className="brand"><div className="brand-mark" aria-hidden="true" /><div><b>{en.app.name}</b></div></div>
       <h1 id="sign-in-heading">{en.signIn.title}</h1>
       <form onSubmit={signIn}>
         <div className="field"><label htmlFor="sign-in-email">{en.signIn.email}</label>

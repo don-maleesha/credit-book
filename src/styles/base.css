@@ -25,7 +25,8 @@ a{color:var(--accent)}
 @media screen and (min-width:1200px){body{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}}
 .rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);align-self:start;display:flex;flex-direction:column;gap:20px}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 6px;color:var(--fg);text-decoration:none}
-.brand-mark{width:34px;height:34px;flex:none;border-radius:9px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-family:var(--font-head);font-weight:800;font-size:15px}
+/* The logo: a token, so it changes with the theme. */
+.brand-mark{width:34px;height:34px;flex:none;background:var(--brand-icon) center/contain no-repeat}
 .brand b{font-family:var(--font-head);font-size:1.05rem;display:block;line-height:1.1}
 .brand small{color:var(--muted);font-size:.75rem}
 .nav{display:flex;flex-direction:column;gap:2px}
@@ -280,7 +281,7 @@ tr.off-page{display:none}
   .account-menu{position:fixed;left:12px;right:12px;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 80px);width:auto}
 }
 .mobile-brand{display:none;align-items:center;gap:8px;width:100%}
-.mobile-brand .brand-mark{width:28px;height:28px;font-size:13px;border-radius:7px}
+.mobile-brand .brand-mark{width:28px;height:28px}
 .mobile-brand b{font-family:var(--font-head)}
 .mobile-brand .mobile-links{margin-left:auto}
 @media (max-width:560px){

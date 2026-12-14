@@ -13,6 +13,7 @@
   --neutral: #475569; --neutral-soft: #eef2f6;
   --bar-a: #1b3a5c; --bar-b: #e8877e;
   --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 24px rgba(15, 23, 42, .05);
+  --brand-icon: url("../assets/images/credit-book-icon.svg");
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, .25);
   --scrim: rgba(15, 23, 42, .5);
   --font-head: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -35,6 +36,7 @@
     --bad: #f59a93; --bad-soft: #3b1f21; --info: #7db0ff; --info-soft: #1a2f55;
     --neutral: #b0bccd; --neutral-soft: #253247;
     --bar-a: #a9c7ea; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --brand-icon: url("../assets/images/credit-book-icon-dark.svg");
     color-scheme: dark;
   }
 }
@@ -48,6 +50,7 @@
     --bad: #f59a93; --bad-soft: #3b1f21; --info: #7db0ff; --info-soft: #1a2f55;
     --neutral: #b0bccd; --neutral-soft: #253247;
     --bar-a: #a9c7ea; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --brand-icon: url("../assets/images/credit-book-icon-dark.svg");
     color-scheme: dark;
   }
 }

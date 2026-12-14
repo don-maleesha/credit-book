@@ -8,7 +8,6 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
 export const en = {
   app: {
     name: 'Credit Book',
-    mark: 'CB',
     demoNote: 'Test mode with no database. Everything you add is kept only until you reload.',
     demoReset: 'Clear all data',
     demoResetDone: 'All data cleared',
