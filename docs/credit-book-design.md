@@ -179,7 +179,7 @@ Below 760px, do not use text smaller than 13px anywhere. At 760px and wider, the
 
 ### 6.1 Desktop (wider than 820px)
 
-The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum width of 1320px, centred. It has 16px padding at the top and 40px at the bottom.
+The page is a two-column grid, `208px | 1fr`, with a 28px gap. It fills the window at every size, with a 16px edge (24px from 1200px wide). It has 16px padding at the top and 40px at the bottom.
 
 **Left menu.** It is sticky, 16px from the top. From top to bottom:
 
