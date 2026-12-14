@@ -21,6 +21,7 @@ import { Settings } from './pages/Settings'
 import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
+import { ThemeSwitcher } from './shell/ThemeSwitcher'
 import { StoreProvider, useDemoStore, type Store } from './store'
 import { usePulse } from './store/pulse'
 import {
@@ -228,7 +229,7 @@ function SignIn({ notice = '' }: { notice?: string }) {
 
   return <main className="sign-in-page">
     <section className="panel sign-in" aria-labelledby="sign-in-heading">
-      <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b></div></div>
+      <div className="brand"><div className="brand-mark" aria-hidden="true" /><div><b>{en.app.name}</b></div></div>
       <h1 id="sign-in-heading">{en.signIn.title}</h1>
       <form onSubmit={signIn}>
         <div className="field"><label htmlFor="sign-in-email">{en.signIn.email}</label>
@@ -238,6 +239,7 @@ function SignIn({ notice = '' }: { notice?: string }) {
         <button className="btn primary" disabled={pending}>{pending ? en.signIn.pending : en.signIn.submit}</button>
         {message && <p className="error" role="alert">{message}</p>}
       </form>
+      <ThemeSwitcher />
     </section>
   </main>
 }

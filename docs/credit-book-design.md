@@ -73,7 +73,7 @@ Navy is the brand colour (buttons, links, menu) on a tinted near-white page. Gre
 
 ### 3.2 Dark
 
-Apply under `@media (prefers-color-scheme: dark)` and under `[data-theme="dark"]` (for a manual toggle), with `color-scheme: dark`.
+The user chooses **System** (the default: follows the device), **Light** or **Dark**, kept in that browser. The switch is in the signed-in user's panel at the top right (section 6.1), and on the sign-in page. Light and Dark set `data-theme` on `<html>`; System sets nothing. Dark applies under `@media screen and (prefers-color-scheme: dark)` and under `[data-theme="dark"]`, with `color-scheme: dark`. Printing always uses the light colours.
 
 | Token | Hex |
 |---|---|
@@ -93,7 +93,7 @@ Apply under `@media (prefers-color-scheme: dark)` and under `[data-theme="dark"]
 | `--bar-a` / `--bar-b` | `#a9c7ea` / `#f08a82` |
 | `--shadow` | `0 1px 2px rgba(0,0,0,.3)` |
 
-The modal backdrop is `rgba(10,20,17,.45)` in both themes.
+The modal backdrop is `rgba(15,23,42,.5)` in both themes.
 
 ### 3.3 Status pills
 
@@ -179,11 +179,11 @@ Below 760px, do not use text smaller than 13px anywhere. At 760px and wider, the
 
 ### 6.1 Desktop (wider than 820px)
 
-The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum width of 1320px, centred. It has 16px padding at the top and 40px at the bottom.
+The page is a two-column grid, `208px | 1fr`, with a 28px gap. It fills the window at every size, with a 16px edge (24px from 1200px wide). It has 16px padding at the top and 40px at the bottom.
 
 **Left menu.** It is sticky, 16px from the top. From top to bottom:
 
-1. **Brand.** A 34px square with radius 9px in `--accent`, holding "CB" in white Manrope 800. Next to it, "Credit Book" in Manrope 1.05rem, with the distributor name and town below in 12px `--muted`.
+1. **Brand.** The logo, a 34px square (`--brand-icon`: navy in light, pale blue in dark; files in `src/assets/images/`). It replaces the prototype's "CB" square. Next to it, "Credit Book" in Manrope 1.05rem, with the distributor name and town below in 12px `--muted`.
 2. **Menu.** Five items, which keeps to the SRS limit of 5 to 6 (UX-1): Dashboard, Bills, Cheques, Customers, Reports. Reports holds three pages as tabs (Ageing, Collections, Bank run list), so adding reports does not lengthen the menu. The owner also sees a sixth, **Settings**, with tabs: Companies and banks, Opening balances, Audit log (users join in the last step). On phones the tab bar keeps the five tabs, because six do not fit at the 13px minimum, and the owner reaches Settings from a small button in the top bar.
    - Each item has an 18px line icon (stroke 1.8, `--muted`) and a text label.
    - Item padding is 9px × 10px with radius 8px. Below 760px the item is at least 44px tall.
@@ -194,18 +194,18 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap and a maximum widt
      - Cheques shows the number of cheques that are ready to deposit (the cheque date has arrived and they are still in hand).
      - On phones the same counts sit on the tab bar icons (FR-39), shown as 99+ above 99.
      - The counts and the dashboard refresh after every save, every 5 minutes, and when the user comes back to the app.
-3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. Put the signed-in user's name and role, and Sign out, at the bottom of the menu instead.
+3. **The prototype note box (dashed border) is only for the demo.** Leave it out of the real app. The signed-in user is at the top right of the top bar instead: a button with their initial and name opens a small panel with the full name, the role, the theme switch and, last and set apart, Sign out. Test mode has the same panel without Sign out. On phones the panel opens above the tab bar, within reach of a thumb.
 
 **Top bar** (above the main column). It is sticky at the top, has the `--bg` background, 6px top and 14px bottom padding, and a 26px margin below. From left to right:
 - The label "COMPANY" (0.72rem uppercase, `--muted`; 13px below 760px).
 - The **company switcher**: a segmented control with a `--surface-2` track, radius 9px and 3px padding. The buttons are "All companies" followed by one button per company. The selected button has a `--surface` background, `--shadow`, `--fg` text and weight 600. The others are `--muted`. The switcher scrolls sideways inside its own container if it is too wide.
-- On the right: "Today, dd/mm/yyyy" in `--muted`.
+- On the right: "Today, dd/mm/yyyy" in `--muted`, then the signed-in user's button, always last.
 
 **The company switcher filters every screen:** the dashboard, bills, cheques, customers (only shops that deal with that company), the statement and ageing. It also preselects the company in the New bill and Record payment forms. Keep the choice while the user moves between screens.
 
 ### 6.2 Phone (820px or narrower)
 
-- The left menu is hidden. The top bar shows a small brand (a 28px "CB" square with "Credit Book"), then the company switcher on a full-width row below it. The date is hidden.
+- The left menu is hidden. The top bar shows a small brand (the logo at 28px with "Credit Book"), Settings for the owner and the signed-in user's button (only the initial at 480px or less), then the company switcher on a full-width row below it. The date is hidden.
 - A **bottom tab bar** is fixed to the bottom. It has a `--surface` background with a 1px `--line` top border, and adds the safe-area inset to its bottom padding. It has five equal tabs: a 20px icon over a text label (Dashboard, Bills, Cheques, Customers, Reports). The active tab is `--accent` and the others are `--muted`. Below 760px each tab is at least 44px tall, with a 13px label.
 - Add bottom padding to the page of the bar height plus 84px, so the bar never covers content.
 

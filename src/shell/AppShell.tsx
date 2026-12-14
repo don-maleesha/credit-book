@@ -1,4 +1,3 @@
-import { useRef, type KeyboardEvent } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { Icon, type IconName } from '../components/Icon'
 import { useToast } from '../components/Toast'
@@ -9,6 +8,8 @@ import { useStore } from '../store'
 import { useSummary } from '../store/query'
 import { useCompany } from './company'
 import { reportPaths } from '../pages/ReportBar'
+import { AccountMenu } from './AccountMenu'
+import { Segmented } from './Segmented'
 
 type MenuItem = { to: string; label: string; short?: string; icon: IconName }
 
@@ -47,19 +48,15 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   return <>
     <div className="app">
       <aside className="rail">
-        <div className="brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><div><b>{en.app.name}</b><small>{store.distributor}</small></div></div>
+        <div className="brand"><div className="brand-mark" aria-hidden="true" /><div><b>{en.app.name}</b><small>{store.distributor}</small></div></div>
         <nav className="nav" aria-label={en.nav.menu}>{items.map((item) => link(item, false))}</nav>
-        {store.demo
-          ? <div className="proto">{en.app.demoNote}<br /><button type="button" onClick={() => { store.reset?.(); toast(en.app.demoResetDone) }}>{en.app.demoReset}</button></div>
-          : <div className="rail-user"><span><b>{store.user.name}</b><br />{store.user.isOwner ? en.roles.owner : en.roles.clerk}</span>
-            {onSignOut && <button type="button" className="btn" onClick={onSignOut}>{en.topbar.signOut}</button>}</div>}
+        {store.demo && <div className="proto">{en.app.demoNote}<br /><button type="button" onClick={() => { store.reset?.(); toast(en.app.demoResetDone) }}>{en.app.demoReset}</button></div>}
       </aside>
       <main style={{ minWidth: 0 }}>
         <div className="topbar">
-          <div className="mobile-brand"><div className="brand-mark" aria-hidden="true">{en.app.mark}</div><b>{en.app.name}</b>
-            {(onSignOut || store.user.isOwner) && <span className="mobile-links">
-              {store.user.isOwner && <NavLink to="/settings" className="btn sm">{en.nav.settings}</NavLink>}
-              {onSignOut && <button type="button" className="btn sm" onClick={onSignOut}>{en.topbar.signOut}</button>}</span>}</div>
+          <div className="mobile-brand"><div className="brand-mark" aria-hidden="true" /><b>{en.app.name}</b>
+            {store.user.isOwner && <NavLink to="/settings" className="btn sm mobile-links">{en.nav.settings}</NavLink>}</div>
+          <AccountMenu onSignOut={onSignOut} />
           <span className="lbl" id="coLabel">{en.topbar.company}</span>
           <CompanySwitcher />
           <span className="today">{en.topbar.today(formatDate(store.today))}</span>
@@ -72,26 +69,8 @@ export function AppShell({ onSignOut }: { onSignOut?: () => void }) {
   </>
 }
 
-/** Segmented radio group: arrow keys move the selection (design spec section 8). */
 function CompanySwitcher() {
   const { companies, company, setCompany } = useCompany()
-  const options = ['', ...companies]
-  const buttons = useRef<(HTMLButtonElement | null)[]>([])
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
-    if (!step) return
-    event.preventDefault()
-    const next = (options.indexOf(company) + step + options.length) % options.length
-    setCompany(options[next])
-    buttons.current[next]?.focus()
-  }
-
-  return <div className="seg-wrap"><div className="seg" role="radiogroup" aria-labelledby="coLabel" onKeyDown={onKeyDown}>
-    {options.map((value, index) => <button key={value || 'all'} ref={(element) => { buttons.current[index] = element }}
-      type="button" role="radio" aria-checked={company === value} tabIndex={company === value ? 0 : -1}
-      className={company === value ? 'on' : undefined} onClick={() => setCompany(value)}>
-      {value || en.topbar.allCompanies}
-    </button>)}
-  </div></div>
+  return <Segmented aria-labelledby="coLabel" value={company} onChange={setCompany}
+    options={['', ...companies].map((value) => ({ value, label: value || en.topbar.allCompanies }))} />
 }

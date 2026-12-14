@@ -20,10 +20,13 @@ a{color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-.app{display:grid;grid-template-columns:208px minmax(0,1fr);gap:28px;max-width:1320px;margin:0 auto;padding-block:16px 40px}
+.app{display:grid;grid-template-columns:208px minmax(0,1fr);gap:28px;padding-block:16px 40px}
+/* The app fills the window; wide screens only get a slightly larger edge. */
+@media screen and (min-width:1200px){body{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}}
 .rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);align-self:start;display:flex;flex-direction:column;gap:20px}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 6px;color:var(--fg);text-decoration:none}
-.brand-mark{width:34px;height:34px;flex:none;border-radius:9px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-family:var(--font-head);font-weight:800;font-size:15px}
+/* The logo: a token, so it changes with the theme. */
+.brand-mark{width:34px;height:34px;flex:none;background:var(--brand-icon) center/contain no-repeat}
 .brand b{font-family:var(--font-head);font-size:1.05rem;display:block;line-height:1.1}
 .brand small{color:var(--muted);font-size:.75rem}
 .nav{display:flex;flex-direction:column;gap:2px}
@@ -35,9 +38,9 @@ a{color:var(--accent)}
 .nav .count{margin-left:auto;font-size:.72rem;background:var(--warn-soft);color:var(--warn);padding:1px 7px;border-radius:99px;font-weight:600}
 .proto{font-size:.75rem;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:10px;line-height:1.4}
 .proto button{margin-top:6px;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-weight:600;font-size:.75rem}
-.rail-user{display:flex;flex-direction:column;gap:8px;padding:0 6px;font-size:14px}
-.rail-user span{color:var(--muted)}
-.rail-user b{font-weight:600;overflow-wrap:anywhere}
+.theme{display:flex;flex-direction:column;gap:6px;padding:0 6px;font-size:.82rem;color:var(--muted);font-weight:600}
+.theme .seg{display:flex}
+.theme .seg button{flex:1;padding:6px 8px;font-size:.82rem}
 
 .topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-block:6px 14px;margin-bottom:26px}
 .topbar .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
@@ -45,7 +48,24 @@ a{color:var(--accent)}
 .seg{display:inline-flex;background:var(--surface-2);border-radius:9px;padding:3px;gap:2px;white-space:nowrap}
 .seg button{border:0;background:none;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:500;color:var(--muted)}
 .seg button.on{background:var(--surface);color:var(--fg);box-shadow:var(--shadow);font-weight:600}
-.topbar .today{margin-left:auto;color:var(--muted);font-size:.82rem}
+.topbar .today{margin-left:auto;color:var(--muted);font-size:.82rem;white-space:nowrap}
+/* Who is signed in, always last at the top right; a long company list scrolls sideways instead of pushing it down. */
+@media (min-width:821px){.topbar{flex-wrap:nowrap}}
+.account{position:relative;order:1;flex:none}
+.account-btn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:3px 10px 3px 4px;cursor:pointer;font-weight:600;font-size:.86rem}
+.account-btn:hover{border-color:var(--muted)}
+.account-btn .avatar{width:28px;height:28px;font-size:.82rem}
+.account-btn svg{width:14px;height:14px;flex:none;fill:none;stroke:var(--muted);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.account-name{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:16;width:250px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+.account-who{padding:14px 16px;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--line)}
+.account-who b{font-weight:600;overflow-wrap:anywhere}
+.account-who span{color:var(--muted);font-size:.84rem}
+.account-menu .theme{padding:12px 16px 14px}
+.account-out{padding:12px 16px;border-top:1px solid var(--line)}
+.account-out .btn{width:100%}
+/* No room for the name beside the brand and Settings: only the initial shows, and the name stays for screen readers. */
+@media (max-width:480px){.account-name{position:absolute;width:1px;height:1px;clip-path:inset(50%)}}
 
 .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
 .page-head p{margin:4px 0 0;color:var(--muted)}
@@ -80,7 +100,8 @@ a{color:var(--accent)}
 .legend{display:flex;gap:14px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 
-.tbl-wrap{overflow-x:auto}
+/* relative: keeps hidden text (an Actions heading) inside, or phones could slide the whole page. */
+.tbl-wrap{overflow-x:auto;position:relative}
 table{width:100%;border-collapse:collapse}
 th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface)}
 td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
@@ -253,12 +274,16 @@ tr.off-page{display:none}
   .tabbar a{position:relative}
   .tabbar .count{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;padding:0 5px;border-radius:99px;background:var(--warn-soft);color:var(--warn);font-size:.68rem;font-weight:700;line-height:18px;text-align:center}
   .topbar .today{display:none}
-  .mobile-brand{display:flex!important}
+  .mobile-brand{display:flex!important;flex:1;width:auto}
+  /* Beside the brand, then Company on the next row. */
+  .account{order:0}
+  .topbar .lbl{flex-basis:100%}
+  .account-menu{position:fixed;left:12px;right:12px;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 80px);width:auto}
 }
 .mobile-brand{display:none;align-items:center;gap:8px;width:100%}
-.mobile-brand .brand-mark{width:28px;height:28px;font-size:13px;border-radius:7px}
+.mobile-brand .brand-mark{width:28px;height:28px}
 .mobile-brand b{font-family:var(--font-head)}
-.mobile-brand .mobile-links{margin-left:auto;display:flex;gap:6px}
+.mobile-brand .mobile-links{margin-left:auto}
 @media (max-width:560px){
   .kpi .v{font-size:1.2rem}
   .sum{grid-template-columns:minmax(0,1fr)}
@@ -296,7 +321,7 @@ tr.off-page{display:none}
   .todo .n{font-size:19px}
   .big{font-size:34px}
   .timeline .dot{margin-top:5px}
-  .nav a,.seg button,.btn,.btn.sm,.search,.chip,.field input,.field select,.field textarea,.tabbar a{min-height:44px}
+  .nav a,.seg button,.theme .seg button,.account-btn,.btn,.btn.sm,.search,.chip,.field input,.field select,.field textarea,.tabbar a{min-height:44px}
   .modal-h button{min-width:44px;min-height:44px}
 }
 @media (max-width:560px){h1{font-size:24px}}
@@ -305,7 +330,7 @@ tr.off-page{display:none}
 .sign-in-page{min-height:100vh;display:grid;place-items:center;padding:16px 0}
 .sign-in{width:100%;max-width:400px;padding:24px;display:flex;flex-direction:column;gap:16px}
 .sign-in form{display:flex;flex-direction:column;gap:14px}
-.sign-in .brand{padding:0}
+.sign-in .brand,.sign-in .theme{padding:0}
 .sign-in .error{color:var(--bad);margin:0;font-weight:500}
 
 /* Opening-balance import (FR-47) and the audit log (FR-46). */

@@ -8,7 +8,6 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
 export const en = {
   app: {
     name: 'Credit Book',
-    mark: 'CB',
     demoNote: 'Test mode with no database. Everything you add is kept only until you reload.',
     demoReset: 'Clear all data',
     demoResetDone: 'All data cleared',
@@ -56,10 +55,13 @@ export const en = {
     needAttention: (count: number) => `${count} need attention`,
   },
   roles: { owner: 'Owner', clerk: 'Office clerk' },
+  theme: { label: 'Theme', system: 'System', light: 'Light', dark: 'Dark' },
   topbar: {
     company: 'Company',
     allCompanies: 'All companies',
     today: (date: string) => `Today, ${date}`,
+    account: 'Signed in as',
+    accountDetails: 'Your account',
     signOut: 'Sign out',
     signOutFailed: 'Could not sign out. Try again.',
   },

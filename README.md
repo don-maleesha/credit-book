@@ -31,6 +31,8 @@ A screen asks a question or saves a change; the answer comes from a function in 
 | `src/domain` | The app's types and rules in plain TypeScript: money and dates, the ledger, report reference versions used by test mode |
 | `src/i18n/en.ts` | Every word on screen |
 | `src/styles` | Colours (`tokens.css`) and layout (`base.css`) |
+| `src/assets/images` | Logos used inside the app. The menu and sign-in page use the two `credit-book-icon` files; the two `credit-book-logo` files (with the name) are for later use |
+| `public` | Files that need a fixed web address: browser tab and phone icons, `site.webmanifest` (lets people install the app), the link preview picture and `theme.js` |
 | `supabase/migrations` | The tables and the database functions, one file per change, applied in name order |
 | `docs` | The SRS, the design spec, the prototype and the database design |
 
@@ -106,7 +108,8 @@ With both Supabase variables left empty, the app runs in test mode with no datab
 2. Disable public sign-ups in Supabase Auth. Provision users in Supabase, then add each user's Auth UUID to public.staff with the role owner or clerk. Both roles can add shops and bills and record cash payments. Only the owner can specify shop credit terms.
 3. Use only the publishable key in the browser, never the secret key.
 4. Connect the GitHub repo in Cloudflare Pages. Set the build command to npm run build and the output directory to dist. Set NODE_VERSION to 22 and configure both VITE_ variables. Do not set VITE_DEV_EMAIL or VITE_DEV_PASSWORD there. A deployment without the Supabase variables runs in test mode with no database.
-5. Before real balances go in, go through the [Security checklist](#security-checklist).
+5. In `index.html`, change `og:image` to the full address (`https://<your site>/og-image.png`), or WhatsApp shows no picture when the link is shared.
+6. Before real balances go in, go through the [Security checklist](#security-checklist).
 
 ## Security checklist
 

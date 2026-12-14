@@ -13,6 +13,7 @@
   --neutral: #475569; --neutral-soft: #eef2f6;
   --bar-a: #1b3a5c; --bar-b: #e8877e;
   --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 6px 24px rgba(15, 23, 42, .05);
+  --brand-icon: url("../assets/images/credit-book-icon.svg");
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, .25);
   --scrim: rgba(15, 23, 42, .5);
   --font-head: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -20,12 +21,13 @@
 
   --radius-xs: 5px; --radius-sm: 8px; --radius-seg: 9px; --radius-md: 10px; --radius: 12px; --radius-lg: 14px; --radius-xl: 18px;
   --control-h: 44px;
-  --content-max: 1320px;
   --rail-w: 208px;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Dark is for screens only: paper always gets the light colours, or a printed statement would be
+   pale text on white. No data-theme (System) follows the device; src/store/theme.ts sets it. */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0b1220; --surface: #121c2e; --surface-2: #1a273d; --line: #2a3a52;
     --fg: #e2e8f0; --muted: #9aa8bd;
@@ -34,17 +36,21 @@
     --bad: #f59a93; --bad-soft: #3b1f21; --info: #7db0ff; --info-soft: #1a2f55;
     --neutral: #b0bccd; --neutral-soft: #253247;
     --bar-a: #a9c7ea; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --brand-icon: url("../assets/images/credit-book-icon-dark.svg");
     color-scheme: dark;
   }
 }
 
-:root[data-theme="dark"] {
-  --bg: #0b1220; --surface: #121c2e; --surface-2: #1a273d; --line: #2a3a52;
-  --fg: #e2e8f0; --muted: #9aa8bd;
-  --accent: #a9c7ea; --accent-strong: #c6dbf4; --accent-soft: #1f3352; --accent-fg: #0b2545;
-  --ok: #4ade9f; --ok-soft: #0f2f27; --ok-fill: #10b981; --warn: #f5bd5c; --warn-soft: #352a12;
-  --bad: #f59a93; --bad-soft: #3b1f21; --info: #7db0ff; --info-soft: #1a2f55;
-  --neutral: #b0bccd; --neutral-soft: #253247;
-  --bar-a: #a9c7ea; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
-  color-scheme: dark;
+@media screen {
+  :root[data-theme="dark"] {
+    --bg: #0b1220; --surface: #121c2e; --surface-2: #1a273d; --line: #2a3a52;
+    --fg: #e2e8f0; --muted: #9aa8bd;
+    --accent: #a9c7ea; --accent-strong: #c6dbf4; --accent-soft: #1f3352; --accent-fg: #0b2545;
+    --ok: #4ade9f; --ok-soft: #0f2f27; --ok-fill: #10b981; --warn: #f5bd5c; --warn-soft: #352a12;
+    --bad: #f59a93; --bad-soft: #3b1f21; --info: #7db0ff; --info-soft: #1a2f55;
+    --neutral: #b0bccd; --neutral-soft: #253247;
+    --bar-a: #a9c7ea; --bar-b: #f08a82; --shadow: 0 1px 2px rgba(0, 0, 0, .3);
+    --brand-icon: url("../assets/images/credit-book-icon-dark.svg");
+    color-scheme: dark;
+  }
 }
