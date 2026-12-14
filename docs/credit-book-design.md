@@ -203,6 +203,8 @@ The page is a two-column grid, `208px | 1fr`, with a 28px gap. It fills the wind
 
 **The company switcher filters every screen:** the dashboard, bills, cheques, customers (only shops that deal with that company), the statement and ageing. It also preselects the company in the New bill and Record payment forms. Keep the choice while the user moves between screens.
 
+**Sign-in page.** One box labelled "Username or email", then the password. Staff type a username; the hidden email behind it is never shown. After 8 hours without a click, tap or key press the person is signed out (FR-27), and this page says why. The first click after that does nothing else.
+
 ### 6.2 Phone (820px or narrower)
 
 - The left menu is hidden. The top bar shows a small brand (the logo at 28px with "Credit Book"), Settings for the owner and the signed-in user's button (only the initial at 480px or less), then the company switcher on a full-width row below it. The date is hidden.
@@ -431,7 +433,7 @@ Chip tabs at the top, as on Reports: **Companies and banks**, **Opening balances
 
 **Audit log** (FR-46): every change, newest first, a page at a time.
 - Filters: a search box (reference, printed bill number or shop name), kind of record, user, From and To.
-- Columns: When (date, time underneath), User (email, or System), Record (kind and reference; bills and shops link to their page), Action (Added, Changed, Corrected, Cancelled, Reversed, Imported, Deposited, Cleared, Bounced), Changes (one line per field: "amount: Rs 100.00 → Rs 90.00", and the reason in italics).
+- Columns: When (date, time underneath), User (name, email if they have no name, or System), Record (kind and reference; bills and shops link to their page), Action (Added, Changed, Corrected, Cancelled, Reversed, Imported, Deposited, Cleared, Bounced), Changes (one line per field: "amount: Rs 100.00 → Rs 90.00", and the reason in italics).
 - Nothing on this page can change the log (NFR-6). Test mode keeps no log and says so.
 
 ---

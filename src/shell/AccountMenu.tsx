@@ -14,7 +14,7 @@ export function AccountMenu({ onSignOut }: { onSignOut?: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const id = useId()
-  // The name is the sign-in email for now; the button has room for the part before the @.
+  // An account without a name shows its email; the button has room for the part before the @.
   const short = user.name.split('@')[0]
   const role = user.isOwner ? en.roles.owner : en.roles.clerk
 

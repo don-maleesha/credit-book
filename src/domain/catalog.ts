@@ -16,7 +16,7 @@ export type CustomerInput = {
 export type Blacklist = { reason: string; on: string; companyIds: number[] }
 export type Customer = CustomerInput & { id: number; blacklist?: Blacklist | null }
 /** banks and chequeNumberLength arrive with migration 202612090001, nextBillReference with 202612110001. */
-export type Catalog = { companies: Supplier[]; customers: Customer[]; isOwner: boolean; banks?: Supplier[]; chequeNumberLength?: number; nextBillReference?: string }
+export type Catalog = { companies: Supplier[]; customers: Customer[]; isOwner: boolean; userName?: string; banks?: Supplier[]; chequeNumberLength?: number; nextBillReference?: string }
 
 export type BillInput = {
   customerId: number
