@@ -1,0 +1,15 @@
+# Security headers for every page, sent by Cloudflare Pages (this file is copied into dist/).
+# Content-Security-Policy says what the page may load and talk to. A script slipped into the page
+# could not send data anywhere else, and no other site may show Credit Book inside its own page
+# (frame-ancestors), so nobody can trick a clerk into clicking hidden buttons.
+#   connect-src: the Supabase project (database, sign-in and the users function).
+#   style-src and font-src: Google Fonts. img-src data: is for the logo, which is built into the CSS.
+#   blob: is for the downloaded spreadsheets.
+# Test after changing it: README, "Security headers".
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000

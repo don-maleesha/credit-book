@@ -129,12 +129,19 @@ Go through this before the live site holds real balances, and again when staff c
 
 **Cloudflare Pages.**
 
+- [ ] The security headers arrive: open the live site, press F12, and under Network > the page > Headers check for `content-security-policy`. They come from `public/_headers`; see [Security headers](#security-headers).
 - [ ] Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set. `VITE_DEV_EMAIL` and `VITE_DEV_PASSWORD` are not set there (production builds ignore them anyway).
 
 **Each developer's computer.**
 
 - [ ] `.env.local` holds a local-only password in plain text (written by `npm run setup`). Use a password that is not used anywhere else, and never put a live-site password in it. It stays out of git (`.gitignore` covers `.env*`); do not copy it to other people or into chat.
 - [ ] Local keys printed by `npx supabase status` are Supabase's public local defaults; they only work against your own computer.
+
+## Security headers
+
+`public/_headers` tells Cloudflare Pages to send security headers with every page. The main one, `Content-Security-Policy`, lists what the page may load and talk to: its own files, Google Fonts and Supabase (`https://*.supabase.co`). So a script slipped into the page could not send data anywhere else, and no other site can show Credit Book inside its own page. `src/security.test.ts` checks the important parts.
+
+`npm run dev` and `vite preview` do not send these headers, so test a change before it goes live: build with a `*.supabase.co` URL, serve `dist` with the headers, and use every screen with the browser's console open. Any "Refused to load" message means the list needs the new address. If the live project ever uses a custom domain for Supabase, add it to `connect-src`.
 
 ## Working together
 
