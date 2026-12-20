@@ -4,7 +4,7 @@ import { useToast } from '../components/Toast'
 import { formatDate, formatMoney } from '../domain/format'
 import { checkOpening, openingLookups, openingTemplate, type OpeningCheck, type Problem } from '../domain/opening'
 import { downloadSheets } from '../domain/sheet'
-import { readWorkbook } from '../domain/sheetRead'
+import { maxFileBytes, readWorkbook, TooBigError } from '../domain/sheetRead'
 import { en } from '../i18n/en'
 import { useStore } from '../store'
 import { NotFound } from './NotFound'
@@ -31,7 +31,10 @@ export function OpeningBalances() {
     if (!chosen) return
     setFile({ name: chosen.name })
     try {
-      const sheets = await readWorkbook(new Uint8Array(await chosen.arrayBuffer())).catch(() => { throw new Error(t.notWorkbook) })
+      // Checked before reading, so a huge file is never loaded.
+      if (chosen.size > maxFileBytes) throw new Error(t.tooBig)
+      const sheets = await readWorkbook(new Uint8Array(await chosen.arrayBuffer()))
+        .catch((error) => { throw new Error(error instanceof TooBigError ? t.tooBig : t.notWorkbook) })
       // The preview asks Credit Book which printed bill numbers it already has.
       const existing = await store.queries.billNumbers(openingLookups(sheets))
       const check = checkOpening(sheets, { companies: store.companies, banks: store.banks, customers: store.customers, chequeLength: store.chequeLength, today: store.today }, existing)

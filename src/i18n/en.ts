@@ -698,6 +698,7 @@ export const en = {
     templateFile: 'credit-book-opening-balances.xlsx',
     choose: 'Upload filled template',
     reading: 'Reading the file…',
+    tooBig: 'This file is too big for an opening-balance template. Check that it is the filled template, saved from Excel as an .xlsx workbook.',
     notWorkbook: 'This file could not be read. Save it from Excel as an Excel workbook (.xlsx) and try again.',
     notTemplate: 'This file has none of the sheets Shops, Bills or Cheques. Start from the downloaded template.',
     empty: 'The template has no rows filled in yet.',
