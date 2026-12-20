@@ -19,9 +19,9 @@ const forStaff = [
   'import_opening_balances', 'record_password_change', 'record_payment', 'restore_bill', 'reverse_payment', 'set_bank_active',
   'set_cheque_status', 'set_company_active', 'set_company_order', 'set_customer_blacklist', 'set_user_active', 'undo_cheque_status',
   'update_bank', 'update_company', 'update_customer', 'update_user',
-  // No longer called by the app, which uses the paged versions; only the tests' reference ledger uses them.
-  'credit_book_ageing', 'credit_book_bank_run', 'credit_book_collections', 'credit_book_dashboard', 'record_cash_payment',
 ].sort()
+// No longer called by the app, which uses the paged versions; the tests use them as the database owner.
+const retired = ['credit_book_ageing', 'credit_book_bank_run', 'credit_book_collections', 'credit_book_dashboard', 'record_cash_payment']
 
 describe('nothing is open to the API by accident', () => {
   beforeAll(async () => {
@@ -59,6 +59,15 @@ describe('nothing is open to the API by accident', () => {
   it('a signed-in person can run only the functions the app calls', async () => {
     expect(await list(`select distinct p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute') order by 1`)).toEqual(forStaff)
+  })
+
+  it('the retired functions are still there for the tests, but closed to everyone else', async () => {
+    expect(await list(`select distinct p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = any($$${'{'}${retired.join(',')}${'}'}$$::text[]) order by 1`)).toEqual(retired)
+    // Asked of the permission itself: a call would be refused anyway here, because no one is staff.
+    expect(await list(`select distinct p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = any($$${'{'}${retired.join(',')}${'}'}$$::text[])
+        and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))`)).toEqual([])
   })
 
   // Postgres itself lets everyone run a new function, whatever the defaults say, so for functions the

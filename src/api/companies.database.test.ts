@@ -27,6 +27,13 @@ async function add(name: string, prefix: string) {
   return rows[0].id
 }
 
+/** Runs as the database owner: for functions the API may not call, used here as a reference. */
+async function asOwnerOfDatabase<T>(run: () => Promise<T>) {
+  const { rows } = await db.query<{ role: string }>('select current_user as role')
+  await db.exec('reset role')
+  try { return await run() } finally { await db.exec(`set role ${rows[0].role}`) }
+}
+
 describe('Settings > Companies (FR-31)', () => {
   beforeAll(async () => {
     db = await PGlite.create()
@@ -79,7 +86,7 @@ describe('Settings > Companies (FR-31)', () => {
     await expect(db.query('select public.update_company($1, $2, $3)', [wijaya, 'Prima', 'WP'])).rejects.toMatchObject({ code: '23505' })
     await expect(db.query('select public.update_company($1, $2, $3)', [wijaya, 'Wijaya Products', 'PR'])).rejects.toMatchObject({ code: '23505' })
     await db.query('select public.update_company($1, $2, $3)', [wijaya, 'Wijaya Products', 'wpl'])
-    const snapshot = await db.query<{ snapshot: Snapshot }>('select public.credit_book_dashboard() as snapshot')
+    const snapshot = await asOwnerOfDatabase(() => db.query<{ snapshot: Snapshot }>('select public.credit_book_dashboard() as snapshot'))
     expect(snapshot.rows[0].snapshot.bills.map((bill) => bill.company)).toEqual(['Wijaya Products'])
     expect((await companies()).find((row) => row.id === wijaya)).toMatchObject({ name: 'Wijaya Products', billPrefix: 'WPL', shops: 1, openBills: 1 })
 

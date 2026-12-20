@@ -49,7 +49,14 @@ type Dashboard = Snapshot & {
   creditNotes: { reference: string; bill: string; amount: number; reason: string; issuedOn: string; cancelled: { on: string; reason: string } | null }[]
   corrections: { bill: string; on: string; reason: string; before: Record<string, unknown>; after: Record<string, unknown> }[]
 }
-const dashboard = () => value<Dashboard>('select public.credit_book_dashboard() as v')
+const dashboard = () => asOwnerOfDatabase(() => value<Dashboard>('select public.credit_book_dashboard() as v'))
+
+/** Runs as the database owner: for functions the API may not call, used here as a reference. */
+async function asOwnerOfDatabase<T>(run: () => Promise<T>) {
+  const { rows } = await db.query<{ role: string }>('select current_user as role')
+  await db.exec('reset role')
+  try { return await run() } finally { await db.exec(`set role ${rows[0].role}`) }
+}
 
 describe('bill corrections, cancellation and credit notes (step 5)', () => {
   beforeAll(async () => {

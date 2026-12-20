@@ -24,6 +24,13 @@ async function catalog() {
   return rows[0].catalog
 }
 
+/** Runs as the database owner: for functions the API may not call, used here as a reference. */
+async function asOwnerOfDatabase<T>(run: () => Promise<T>) {
+  const { rows } = await db.query<{ role: string }>('select current_user as role')
+  await db.exec('reset role')
+  try { return await run() } finally { await db.exec(`set role ${rows[0].role}`) }
+}
+
 describe('companies and customers (step 4)', () => {
   beforeAll(async () => {
     db = await PGlite.create()
@@ -84,8 +91,8 @@ describe('companies and customers (step 4)', () => {
     await expect(db.query(editShop, [id, 'River Stores', 'Matale', '', '', 'North', [1], 0, 30]))
       .rejects.toMatchObject({ code: '55000', message: expect.stringContaining('Alpha Mills') })
 
-    await db.query('select public.record_cash_payment($1, $2, $3, $4, $5, $6)',
-      ['40800000-0000-4000-8000-0000000000aa', 'River Stores', 'Alpha Mills', [reference], 5_000_00, today])
+    await asOwnerOfDatabase(() => db.query('select public.record_cash_payment($1, $2, $3, $4, $5, $6)',
+      ['40800000-0000-4000-8000-0000000000aa', 'River Stores', 'Alpha Mills', [reference], 5_000_00, today]))
     await db.query(editShop, [id, 'River Stores', 'Matale', '', '', 'North', [1], 0, 30])
     expect((await catalog()).customers.find((customer) => customer.id === id)?.companyIds).toEqual([1])
     await expect(db.query(addBill, [id, 2, 'AM-78', today, 1_000_00, 30])).rejects.toMatchObject({ code: '22023' })

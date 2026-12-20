@@ -72,6 +72,13 @@ const sliceView = (ledger: Ledger | null) => ledger && {
   creditNotes: [...ledger.creditNotes].sort(byKey((note) => note.id)),
 }
 
+/** Runs as the database owner: for functions the API may not call, used here as a reference. */
+async function asOwnerOfDatabase<T>(run: () => Promise<T>) {
+  const { rows } = await db.query<{ role: string }>('select current_user as role')
+  await db.exec('reset role')
+  try { return await run() } finally { await db.exec(`set role ${rows[0].role}`) }
+}
+
 describe('screen queries match the screen model (NFR-1)', () => {
   beforeAll(async () => {
     db = await PGlite.create()
@@ -127,7 +134,7 @@ describe('screen queries match the screen model (NFR-1)', () => {
 
     await as(clerk)
     const catalog = await value<Catalog>('select public.credit_book_catalog() as v')
-    const snapshot = await value<Snapshot>('select public.credit_book_dashboard() as v')
+    const snapshot = await asOwnerOfDatabase(() => value<Snapshot>('select public.credit_book_dashboard() as v'))
     reference = ledgerQueries(ledgerFromServer(snapshot, catalog, today).ledger, today)
     server = serverQueries(call, customersFromCatalog(catalog), today)
   })
@@ -277,7 +284,7 @@ describe('screen queries match the screen model (NFR-1)', () => {
     await db.query('select public.restore_bill($1, $2)', [restored, 'Still needed'])
     await as(clerk)
     const catalog = await value<Catalog>('select public.credit_book_catalog() as v')
-    const now = ledgerQueries(ledgerFromServer(await value<Snapshot>('select public.credit_book_dashboard() as v'), catalog, today).ledger, today)
+    const now = ledgerQueries(ledgerFromServer(await asOwnerOfDatabase(() => value<Snapshot>('select public.credit_book_dashboard() as v')), catalog, today).ledger, today)
     for (const range of [{ from: '', to: '' }, { from: today, to: '' }, { from: '', to: day(-1) }]) {
       for (const [offset, limit] of [[0, 50], [2, 3]]) {
         const query = { customer: shops.gamma, company: '', ...range, offset, limit }
