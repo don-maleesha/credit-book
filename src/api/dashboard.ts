@@ -40,13 +40,6 @@ export type Snapshot = {
   restorations?: ServerRestoration[]
 }
 
-export async function loadDashboard(): Promise<Snapshot> {
-  if (!client) throw new Error('Supabase is not configured.')
-  const { data, error } = await client.rpc('credit_book_dashboard')
-  if (error) throw error
-  return data
-}
-
 export async function loadCatalog(): Promise<Catalog> {
   if (!client) throw new Error('Supabase is not configured.')
   const { data, error } = await client.rpc('credit_book_catalog')

@@ -10,7 +10,7 @@ The same diagram as Mermaid source (GitHub draws it; edit this, then regenerate 
 
 ```mermaid
 erDiagram
-    AUTH_USERS ||--o| STAFF : "has a role"
+    AUTH_USERS ||--o| STAFF_MEMBERS : "has a role"
     COMPANIES ||--o{ CUSTOMER_COMPANIES : "supplies"
     CUSTOMERS ||--|{ CUSTOMER_COMPANIES : "deals with"
     CUSTOMER_COMPANIES ||--o{ BILLS : "billed under"
@@ -34,9 +34,16 @@ erDiagram
         text email UK
         text encrypted_password "bcrypt hash"
     }
-    STAFF {
-        uuid user_id PK, FK "auth.users.id, cascade delete"
+    STAFF_MEMBERS {
+        uuid user_id PK, FK "auth.users.id, delete refused"
         text role "owner or clerk"
+        text username UK "null when signing in with an email"
+        text name "shown in the app and audit log"
+        bool active "default true, off when someone leaves"
+        timestamptz created_at
+        uuid created_by
+        timestamptz updated_at
+        uuid updated_by
     }
     COMPANIES {
         int id PK "identity"
@@ -214,7 +221,7 @@ erDiagram
 - **Payments and bills are many-to-many too.** One payment can pay several bills, and one bill can be paid in several instalments. `allocations` records how much of each payment went to each bill.
 - **A payment belongs to one shop and one company** (SRS open question 8). What it does not apply to bills is the shop's credit with that company.
 - **A cheque is a payment with a `cheques` row.** Its status is `payments.state`; every change is a `cheque_events` row, including the owner's undo.
-- **Staff sits on top of Supabase Auth.** `auth.users` holds the login (email and password hash); `public.staff` says whether that user is an owner or a clerk. A user without a staff row can sign in but cannot read or change anything.
+- **Staff sits on top of Supabase Auth.** `auth.users` holds the login (email and password hash); `public.staff_members` holds their username, name, role and whether they are active. A username signs in through a hidden email, `<username>@users.creditbook.invalid`. `public.staff` is a view of the active people only, and every function checks it, so a deactivated person (or a login with no staff row) can read and change nothing. People are deactivated, never deleted.
 
 ## Design rules
 
@@ -282,28 +289,11 @@ erDiagram
 
 ## Planned tables
 
-A proposal from the SRS (section 5 and BR-1 to BR-7) for what is not built yet. Payments, cheques, banks, settings, the audit log, credit notes, bill cancellation and import batches are built (see above). Each step's migration may refine names and columns; this page is updated when it lands.
-
-![Credit Book planned tables](database-erd-planned.png)
-
-```mermaid
-erDiagram
-    AUTH_USERS ||--o| STAFF : "has a role"
-
-    STAFF {
-        uuid user_id PK, FK "existing"
-        text role "existing"
-        text name "last step"
-        bool active "last step, deactivate instead of delete"
-        timestamptz created_at "last step"
-        uuid created_by "last step"
-    }
-```
+A proposal from the SRS (section 5 and BR-1 to BR-7) for what is not built yet. Payments, cheques, banks, settings, the audit log, credit notes, bill cancellation, import batches and user management are built (see above). Each step's migration may refine names and columns; this page is updated when it lands.
 
 | Step | Table or columns | Purpose | SRS |
 |---|---|---|---|
 | later | `cheques.bank_charge` | Optional bank charge on a bounced cheque, added to the shop's balance (priority C). | FR-36 |
-| last | `staff` columns | Name and active flag for user management. | FR-28, FR-29 |
 
 
 ## Speed with 100,000 bills (NFR-1)

@@ -62,8 +62,8 @@ a{color:var(--accent)}
 .account-who b{font-weight:600;overflow-wrap:anywhere}
 .account-who span{color:var(--muted);font-size:.84rem}
 .account-menu .theme{padding:12px 16px 14px}
-.account-out{padding:12px 16px;border-top:1px solid var(--line)}
-.account-out .btn{width:100%}
+.account-row{padding:12px 16px;border-top:1px solid var(--line)}
+.account-row .btn{width:100%}
 /* No room for the name beside the brand and Settings: only the initial shows, and the name stays for screen readers. */
 @media (max-width:480px){.account-name{position:absolute;width:1px;height:1px;clip-path:inset(50%)}}
 
@@ -79,7 +79,7 @@ a{color:var(--accent)}
 .btn.sm{padding:4px 10px;font-size:.8rem;border-radius:6px}
 
 .btn.danger{color:var(--bad)}
-.btn:disabled{opacity:.6;cursor:default}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.6;cursor:default}
 
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}

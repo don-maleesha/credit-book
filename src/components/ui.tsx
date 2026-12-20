@@ -98,7 +98,9 @@ export function Modal({ title, titleId, onClose, onSubmit, message, messageTone,
   useLayoutEffect(() => { setHasRequired(Boolean(box.current?.querySelector('.modal-b .field .req'))) })
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
-    (focus ? document.getElementById(focus) : box.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([readonly]),select,textarea'))?.focus()
+    (focus ? document.getElementById(focus) : box.current?.querySelector<HTMLElement>('input:not([type=checkbox]):not([readonly]),select,textarea')
+      // A question with nothing to fill in starts on Cancel, so Esc works and Enter does no harm.
+      ?? box.current?.querySelector<HTMLElement>('.modal-f .btn'))?.focus()
     return () => opener?.focus()
   }, [focus])
   function onKeyDown(event: KeyboardEvent) {
@@ -112,7 +114,8 @@ export function Modal({ title, titleId, onClose, onSubmit, message, messageTone,
         <div className="modal-f">
           <span className={messageTone === 'warn' ? 'msg warn' : 'msg'} role="alert">{message}</span>
           <button type="button" className="btn" onClick={onClose}>{en.common.cancel}</button>
-          <button type="submit" className={danger ? 'btn danger' : 'btn primary'} disabled={busy}>{busy ? en.forms.save : submitLabel}</button>
+          {/* Not "disabled": that drops the keyboard focus, and Esc would stop working after a refused save. */}
+          <button type="submit" className={danger ? 'btn danger' : 'btn primary'} aria-disabled={busy || undefined}>{busy ? en.forms.save : submitLabel}</button>
         </div>
       </form>
     </div>

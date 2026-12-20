@@ -9,7 +9,7 @@ import { SettingsTabs } from './SettingsTabs'
 const t = en.settings
 type Open = { kind: 'add' } | { kind: 'edit'; company: CompanyRow } | { kind: 'deactivate'; company: CompanyRow } | null
 
-/** Settings, owner only: companies (FR-31) and banks (FR-19). Opening balances and the audit log are tabs beside it; users join later. */
+/** Settings, owner only: companies (FR-31) and banks (FR-19). Users, opening balances and the audit log are tabs beside it. */
 export function Settings() {
   const store = useStore()
   const toast = useToast()

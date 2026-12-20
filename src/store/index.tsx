@@ -44,6 +44,17 @@ export type BankAdmin = {
   setActive(id: string, active: boolean): Promise<void>
 }
 
+/** One row of Settings > Users. signIn is the username, or the email of an account without one. */
+export type UserRow = { id: string; name: string; signIn: string; role: 'owner' | 'clerk'; active: boolean; isYou: boolean }
+/** FR-28 and FR-29, owner only. Users are never deleted; a username is fixed once created. */
+export type UserAdmin = {
+  list(): Promise<UserRow[]>
+  add(user: { name: string; username: string; role: UserRow['role']; password: string }): Promise<void>
+  update(id: string, name: string, role: UserRow['role']): Promise<void>
+  setActive(id: string, active: boolean): Promise<void>
+  resetPassword(id: string, password: string): Promise<void>
+}
+
 /** What the signed-in user (or the demo) can do. Actions that are not allowed are hidden, not disabled. */
 export type Abilities = { cheques: boolean; cancelBill: boolean }
 
@@ -91,6 +102,10 @@ export type Store = {
   cancelCreditNote(id: string, reason: string): Promise<void>
   companyAdmin: CompanyAdmin
   bankAdmin: BankAdmin
+  /** Null in test mode, where nobody signs in. */
+  userAdmin: UserAdmin | null
+  /** FR-29: your own password. Null in test mode. */
+  changePassword: ((current: string, next: string) => Promise<void>) | null
   /** FR-47, owner only: shops, open bills, opening payments and cheques from the template, all or nothing. */
   importOpening(fileName: string, plan: OpeningPlan): Promise<OpeningResult>
   reset?(): void
@@ -347,6 +362,8 @@ export function useDemoStore(): Store {
           setState((current) => ({ ...current, companies: current.companies.map((item) => (item.id === id ? { ...item, active } : item)) }))
         },
       },
+      userAdmin: null,
+      changePassword: null,
       bankAdmin: {
         async list() {
           return state.banks.map((bank) => ({ ...bank, cheques: state.payments.filter((payment) => payment.cheque?.bank === bank.name).length }))

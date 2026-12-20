@@ -9,6 +9,15 @@ export type ReadSheet = { name: string; rows: Value[][] }
 
 const decoder = new TextDecoder()
 
+// Limits, so a huge file or a "zip bomb" (a small file that unzips to gigabytes) cannot freeze the
+// browser. A filled template with thousands of shops is well under 1 MB.
+export const maxFileBytes = 10 * 1024 * 1024
+export const maxUnzippedBytes = 50 * 1024 * 1024
+/** Thrown when a file is over the limits, so the screen can say so instead of "could not be read". */
+export class TooBigError extends Error {
+  constructor() { super('too big') }
+}
+
 /** The files in a zip, by path. Compressed entries are inflated with the browser's DecompressionStream. */
 async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -21,6 +30,8 @@ async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
   const count = view.getUint16(end + 10, true)
   let at = view.getUint32(end + 16, true)
   const files = new Map<string, Uint8Array>()
+  // The sizes in the zip can lie, so inflate counts what really comes out.
+  let room = maxUnzippedBytes
   for (let n = 0; n < count; n++) {
     if (view.getUint32(at, true) !== 0x02014b50) throw new Error('broken zip')
     const method = view.getUint16(at + 10, true)
@@ -33,16 +44,32 @@ async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
     at += 46 + nameLength + extraLength + commentLength
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
     const data = bytes.subarray(start, start + size)
-    if (method === 0) files.set(name, data)
-    else if (method === 8) files.set(name, await inflate(data))
-    else throw new Error('unsupported zip')
+    const content = method === 0 ? data : method === 8 ? await inflate(data, room) : null
+    if (!content) throw new Error('unsupported zip')
+    room -= content.length
+    if (room < 0) throw new TooBigError()
+    files.set(name, content)
   }
   return files
 }
 
-async function inflate(data: Uint8Array) {
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+/** Unpacks one file, stopping as soon as it passes the room left. */
+async function inflate(data: Uint8Array, room: number) {
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    size += part.value.length
+    if (size > room) {
+      await reader.cancel()
+      throw new TooBigError()
+    }
+    parts.push(part.value)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const part of parts) { out.set(part, at); at += part.length }
+  return out
 }
 
 const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
@@ -95,8 +122,9 @@ function readSheet(xml: string, shared: string[]): Value[][] {
   return Array.from(rows, (row) => row ?? [])
 }
 
-/** Every sheet in the workbook, in order, with its rows of cell values. Throws if the file is not an .xlsx workbook. */
+/** Every sheet in the workbook, in order, with its rows of cell values. Throws if the file is not an .xlsx workbook, or TooBigError past the limits. */
 export async function readWorkbook(bytes: Uint8Array): Promise<ReadSheet[]> {
+  if (bytes.length > maxFileBytes) throw new TooBigError()
   const files = await unzip(bytes)
   const text = (path: string) => { const data = files.get(path); return data ? decoder.decode(data) : '' }
   const workbook = text('xl/workbook.xml')

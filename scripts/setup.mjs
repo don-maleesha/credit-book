@@ -64,18 +64,20 @@ if (existsSync('.env.local')) {
   step('.env.local already exists, so your account is already set up. Left unchanged.')
 } else {
   step('Create your owner account (stays on this computer, in the local database only)')
+  const name = await ask('  Your name (shown in the app): ')
   const email = await ask('  Email: ')
-  const password = await ask('  Password (at least 6 characters): ', true)
-  if (!email.includes('@') || password.length < 6) fail('That email or password will not do. Run npm run setup again.')
+  const password = await ask('  Password (at least 10 characters, with letters and digits): ', true)
+  // The same rule as src/domain/password.ts.
+  if (!name || !email.includes('@') || password.length < 10 || !/[a-z]/i.test(password) || !/\d/.test(password)) fail('That name, email or password will not do. Run npm run setup again.')
 
   const headers = { apikey: secret, Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' }
   const created = await fetch(`${url}/auth/v1/admin/users`, { method: 'POST', headers, body: JSON.stringify({ email, password, email_confirm: true }) })
   if (!created.ok && created.status !== 422) fail(`Could not create the account: ${created.status} ${await created.text()}`)
   if (created.status === 422) console.log('  That account already exists; keeping it (and its password).')
 
-  // The role goes straight into the database: the staff table is not open to the API.
-  const sql = `insert into public.staff (user_id, role) select id, 'owner' from auth.users where email = :'email' on conflict (user_id) do nothing`
-  const role = spawnSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', `email=${email}`],
+  // The role goes straight into the database: the staff_members table is not open to the API.
+  const sql = `insert into public.staff_members (user_id, role, name) select id, 'owner', :'name' from auth.users where email = :'email' on conflict (user_id) do nothing`
+  const role = spawnSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', `email=${email}`, '-v', `name=${name}`],
     { input: sql + ';\n', encoding: 'utf8' })
   if (role.status !== 0) fail(`Could not make the account the owner: ${role.stderr}`)
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Route, Routes } from 'react-router'
-import type { Session } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import type { Catalog } from './domain/catalog'
 import { useToast } from './components/Toast'
 import { en } from './i18n/en'
 import { sriLankaDate } from './domain/ledger'
+import { loginEmail, signInName } from './domain/signIn'
 import { Ageing } from './pages/Ageing'
 import { AuditLog } from './pages/AuditLog'
 import { BankRun } from './pages/BankRun'
@@ -18,23 +19,25 @@ import { Customers } from './pages/Customers'
 import { Dashboard } from './pages/Dashboard'
 import { NotFound } from './pages/NotFound'
 import { Settings } from './pages/Settings'
+import { Users } from './pages/Users'
 import { AppShell } from './shell/AppShell'
 import { CompanyProvider } from './shell/company'
 import { WorkspaceProvider } from './shell/workspace'
 import { ThemeSwitcher } from './shell/ThemeSwitcher'
 import { StoreProvider, useDemoStore, type Store } from './store'
+import { isIdle, markActive, watchIdle } from './store/idle'
 import { usePulse } from './store/pulse'
 import {
   addBank, addBill, addCompany, addCreditNote, cancelBill, cancelCreditNote, restoreBill, correctBill, addCustomer, applyShopCredit, client, customersFromCatalog, incompleteConfig, loadBanks, loadCatalog, loadCompanies,
   recordPayment, reversePayment, rpc, serverQueries, setBankActive, setBlacklist, setChequeStatus, setCompanyActive, setCompanyOrder,
-  importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer,
+  importOpening, undoChequeStatus, updateBank, updateCompany, updateCustomer, addUser, changePassword, loadUsers, resetPassword, setUserActive, updateUser,
 } from './api'
 
 // Development only: sign in automatically with the account in .env.local (VITE_DEV_EMAIL and VITE_DEV_PASSWORD),
-// so the app opens straight to the dashboard. The real sign-in step comes at the end of the plan.
+// so the app opens straight to the dashboard.
 // Production builds drop this (import.meta.env.DEV is false) and always show the sign-in screen.
 const devAccount = import.meta.env.DEV && import.meta.env.VITE_DEV_EMAIL && import.meta.env.VITE_DEV_PASSWORD
-  ? { email: String(import.meta.env.VITE_DEV_EMAIL), password: String(import.meta.env.VITE_DEV_PASSWORD) }
+  ? { email: loginEmail(String(import.meta.env.VITE_DEV_EMAIL)), password: String(import.meta.env.VITE_DEV_PASSWORD) }
   : null
 
 /** The signed-in (or demo) app: shell, menu and pages. */
@@ -54,6 +57,7 @@ function Workspace({ store, onSignOut }: { store: Store; onSignOut?: () => void 
             <Route path="collections" element={<Collections />} />
             <Route path="bank-run" element={<BankRun />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="settings/users" element={<Users />} />
             <Route path="settings/opening" element={<OpeningBalances />} />
             <Route path="settings/audit" element={<AuditLog />} />
             <Route path="*" element={<NotFound />} />
@@ -70,8 +74,8 @@ function DemoApp() {
   return <Workspace store={useDemoStore()} />
 }
 
-// The staff member's name and the distributor's name come from Settings in step 3; until then the sign-in email is shown.
-function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => void }) {
+// signedInAs is the username or email; the person's name, once they have one, comes with the catalog.
+function StaffApp({ signedInAs, onSignOut }: { signedInAs: string; onSignOut: () => void }) {
   // NFR-1: only the catalog (companies, shops, banks) loads up front; each screen asks for its own bills and payments.
   const [catalog, setCatalog] = useState<Catalog>()
   // Bumped after every save, so each screen asks again.
@@ -105,7 +109,7 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
     const bankId = (name: string) => catalog.banks?.find((bank) => bank.name === name)?.id ?? 0
     const chequeState = { Deposited: 'deposited', Cleared: 'cleared', Bounced: 'bounced' } as const
     return {
-      demo: false, today, distributor: '', user: { name: userName, isOwner: catalog.isOwner },
+      demo: false, today, distributor: '', user: { name: catalog.userName || signedInAs, isOwner: catalog.isOwner },
       companies: catalog.companies.map((company) => company.name),
       banks: (catalog.banks ?? []).map((bank) => bank.name), chequeLength: catalog.chequeNumberLength ?? 6, routes: [...new Set(catalog.customers.map((customer) => customer.route).filter(Boolean))],
       customers, queries: serverQueries(rpc, customers, today), cache: new Map(),
@@ -178,6 +182,14 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
         await refresh()
         return result
       },
+      changePassword,
+      userAdmin: {
+        list: loadUsers,
+        async add(user) { await addUser(user); await refresh() },
+        async update(id, name, role) { await updateUser(id, name, role); await refresh() },
+        async setActive(id, active) { await setUserActive(id, active); await refresh() },
+        async resetPassword(id, password) { await resetPassword(id, password); await refresh() },
+      },
       bankAdmin: {
         async list() { return (await loadBanks()).map((bank) => ({ ...bank, id: String(bank.id) })) },
         async add(name) { await addBank(name); await refresh() },
@@ -187,10 +199,10 @@ function StaffApp({ userName, onSignOut }: { userName: string; onSignOut: () => 
     }
     // version is not read here: a new store after each save is what makes the screens ask again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, version, today, userName, refresh])
+  }, [catalog, version, today, signedInAs, refresh])
 
   if (failed === 'access') return <CenteredMessage>
-    <p role="alert">{en.app.notStaff(userName)}</p>
+    <p role="alert">{en.app.notStaff(signedInAs)}</p>
     <button className="btn primary" onClick={onSignOut}>{en.topbar.signOut}</button>
   </CenteredMessage>
   if (failed) return <CenteredMessage>
@@ -215,11 +227,13 @@ function SignIn({ notice = '' }: { notice?: string }) {
     const form = new FormData(event.currentTarget)
     setPending(true)
     setMessage('')
+    // Yesterday's last click must not end today's session as soon as it starts.
+    markActive()
     try {
       const { error } = await client.auth.signInWithPassword({
-        email: String(form.get('email')), password: String(form.get('password')),
+        email: loginEmail(String(form.get('username'))), password: String(form.get('password')),
       })
-      if (error) setMessage(en.signIn.failed)
+      if (error) setMessage(isAuthRetryableFetchError(error) ? en.signIn.offline : error.status === 429 ? en.signIn.tooMany : en.signIn.failed)
     } catch {
       setMessage(en.signIn.offline)
     } finally {
@@ -232,8 +246,8 @@ function SignIn({ notice = '' }: { notice?: string }) {
       <div className="brand"><div className="brand-mark" aria-hidden="true" /><div><b>{en.app.name}</b></div></div>
       <h1 id="sign-in-heading">{en.signIn.title}</h1>
       <form onSubmit={signIn}>
-        <div className="field"><label htmlFor="sign-in-email">{en.signIn.email}</label>
-          <input id="sign-in-email" required name="email" type="email" autoComplete="username" /></div>
+        <div className="field"><label htmlFor="sign-in-username">{en.signIn.username}</label>
+          <input id="sign-in-username" required name="username" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></div>
         <div className="field"><label htmlFor="sign-in-password">{en.signIn.password}</label>
           <input id="sign-in-password" required name="password" type="password" autoComplete="current-password" /></div>
         <button className="btn primary" disabled={pending}>{pending ? en.signIn.pending : en.signIn.submit}</button>
@@ -248,17 +262,42 @@ export function App() {
   const [session, setSession] = useState<Session | null | undefined>()
   // 'off' once tried (or not configured), so signing out shows the sign-in screen instead of signing in again.
   const [autoSignIn, setAutoSignIn] = useState<'waiting' | 'failed' | 'off'>(devAccount ? 'waiting' : 'off')
+  // Signed out by the 8-hour limit, so the sign-in screen says why.
+  const [timedOut, setTimedOut] = useState(false)
   const toast = useToast()
+
+  // FR-27. The screen goes first; Supabase then forgets the session on this device, even offline.
+  const endIdleSession = useCallback(() => {
+    setTimedOut(true)
+    setSession(null)
+    void client?.auth.signOut({ scope: 'local' }).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     if (!client) return
-    const { data } = client.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
+    const { data } = client.auth.onAuthStateChange((event, nextSession) => {
+      // A session found when the browser opens again may be too old. Supabase asks not to call it
+      // from inside this callback, so signing out waits for the next moment.
+      if (nextSession && isIdle()) {
+        setTimedOut(true)
+        setSession(null)
+        setTimeout(endIdleSession)
+        return
+      }
+      if (nextSession) setTimedOut(false)
+      else if (event === 'SIGNED_OUT' && isIdle()) setTimedOut(true)
+      setSession(nextSession)
+    })
     return () => data.subscription.unsubscribe()
-  }, [])
+  }, [endIdleSession])
+
+  const signedIn = Boolean(session)
+  useEffect(() => (signedIn ? watchIdle(endIdleSession) : undefined), [signedIn, endIdleSession])
 
   useEffect(() => {
     if (!client || !devAccount || session === undefined || autoSignIn !== 'waiting') return
     if (session) return setAutoSignIn('off')
+    markActive()
     client.auth.signInWithPassword(devAccount).then(
       ({ error }) => setAutoSignIn(error ? 'failed' : 'off'),
       () => setAutoSignIn('failed'),
@@ -277,7 +316,7 @@ export function App() {
   if (incompleteConfig) return <CenteredMessage><p role="alert">{en.app.configMissing}</p></CenteredMessage>
   if (!client) return <DemoApp />
   if (session === undefined) return <CenteredMessage><p role="status">{en.app.checkingSession}</p></CenteredMessage>
-  if (session) return <StaffApp key={session.user.id} userName={session.user.email ?? ''} onSignOut={signOut} />
+  if (session) return <StaffApp key={session.user.id} signedInAs={signInName(session.user.email ?? '')} onSignOut={signOut} />
   if (autoSignIn === 'waiting') return <CenteredMessage><p role="status">{en.app.devSigningIn}</p></CenteredMessage>
-  return <SignIn notice={autoSignIn === 'failed' ? en.app.devSignInFailed : ''} />
+  return <SignIn notice={timedOut ? en.signIn.timedOut : autoSignIn === 'failed' ? en.app.devSignInFailed : ''} />
 }

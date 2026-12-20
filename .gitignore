@@ -5,3 +5,7 @@ dist/
 !.env.example
 supabase/.branches/
 supabase/.temp/
+
+# Spreadsheets can hold real shops and balances. Only the test files are kept.
+*.xlsx
+!src/domain/fixtures/*.xlsx
