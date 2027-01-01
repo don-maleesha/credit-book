@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PasswordInput } from '../components/PasswordInput'
 import { Modal, Req } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { goodPassword } from '../domain/password'
@@ -34,14 +35,14 @@ export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const field = (id: string, label: string, value: string, change: (value: string) => void, autoComplete: string, help?: string) =>
+  const field = (id: string, label: string, show: string, value: string, change: (value: string) => void, autoComplete: string, help?: string) =>
     <div className="field"><label htmlFor={id}>{label} <Req /></label>
-      <input id={id} type="password" aria-required="true" aria-describedby={help && id + 'Help'} autoComplete={autoComplete} value={value} onChange={(event) => change(event.target.value)} />
+      <PasswordInput id={id} label={show} aria-required="true" aria-describedby={help && id + 'Help'} autoComplete={autoComplete} value={value} onChange={(event) => change(event.target.value)} />
       {help && <span className="tag" id={id + 'Help'}>{help}</span>}</div>
 
   return <Modal title={t.title} titleId="passwordTitle" onClose={onClose} onSubmit={save} message={message} submitLabel={t.submit} busy={busy}>
-    {field('currentPassword', t.current, current, setCurrent, 'current-password')}
-    {field('newPassword', t.next, next, setNext, 'new-password', t.help)}
-    {field('newPasswordAgain', t.again, again, setAgain, 'new-password')}
+    {field('currentPassword', t.current, t.showCurrent, current, setCurrent, 'current-password')}
+    {field('newPassword', t.next, t.showNext, next, setNext, 'new-password', t.help)}
+    {field('newPasswordAgain', t.again, t.showAgain, again, setAgain, 'new-password')}
   </Modal>
 }

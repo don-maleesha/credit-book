@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { Route, Routes } from 'react-router'
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import type { Catalog } from './domain/catalog'
+import { PasswordInput } from './components/PasswordInput'
 import { useToast } from './components/Toast'
 import { en } from './i18n/en'
 import { sriLankaDate } from './domain/ledger'
@@ -249,7 +250,7 @@ function SignIn({ notice = '' }: { notice?: string }) {
         <div className="field"><label htmlFor="sign-in-username">{en.signIn.username}</label>
           <input id="sign-in-username" required name="username" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></div>
         <div className="field"><label htmlFor="sign-in-password">{en.signIn.password}</label>
-          <input id="sign-in-password" required name="password" type="password" autoComplete="current-password" /></div>
+          <PasswordInput id="sign-in-password" required name="password" autoComplete="current-password" /></div>
         <button className="btn primary" disabled={pending}>{pending ? en.signIn.pending : en.signIn.submit}</button>
         {message && <p className="error" role="alert">{message}</p>}
       </form>

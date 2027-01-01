@@ -331,6 +331,12 @@ tr.off-page{display:none}
 .sign-in{width:100%;max-width:400px;padding:24px;display:flex;flex-direction:column;gap:16px}
 .sign-in form{display:flex;flex-direction:column;gap:14px}
 .sign-in .brand,.sign-in .theme{padding:0}
+.password-box{position:relative}
+.password-box input{padding-right:46px}
+/* The eye button sits inside the box at the right, as tall as the box (44px on phones). */
+.password-eye{position:absolute;top:0;right:0;bottom:0;width:42px;display:grid;place-items:center;border:0;background:none;border-radius:0 8px 8px 0;color:var(--muted);cursor:pointer}
+.password-eye:hover,.password-eye[aria-pressed=true]{color:var(--fg)}
+.password-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sign-in .error{color:var(--bad);margin:0;font-weight:500}
 
 /* Opening-balance import (FR-47) and the audit log (FR-46). */

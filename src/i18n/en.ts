@@ -66,6 +66,11 @@ export const en = {
     signOut: 'Sign out',
     signOutFailed: 'Could not sign out. Try again.',
   },
+  /** The eye button in password boxes (sign-in and Change password). */
+  passwordInput: {
+    show: 'Show password',
+    hide: 'Hide password',
+  },
   signIn: {
     title: 'Staff sign-in',
     username: 'Username or email',
@@ -616,6 +621,9 @@ export const en = {
     current: 'Current password',
     next: 'New password',
     again: 'New password again',
+    showCurrent: 'Show current password',
+    showNext: 'Show new password',
+    showAgain: 'Show new password again',
     help: 'At least 10 characters, with letters and digits.',
     submit: 'Change password',
     noCurrent: 'Enter your current password.',

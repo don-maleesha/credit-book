@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PasswordInput } from '../components/PasswordInput'
 import { Modal, Req, TableWrap } from '../components/ui'
 import { useToast } from '../components/Toast'
 import { goodPassword } from '../domain/password'
@@ -101,10 +102,12 @@ function useSave(onClose: () => void) {
   return { message, setMessage, busy, save }
 }
 
-// The owner chooses the password and passes it on, so it is shown as it is typed.
+// The owner chooses the password and passes it on. It is hidden like any password (someone may be
+// looking at the screen); the eye button shows it to check before saving. "new-password" stops the
+// browser filling in the owner's own saved password here.
 function PasswordField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return <div className="field"><label htmlFor="userPassword">{t.password} <Req /></label>
-    <input id="userPassword" aria-required="true" aria-describedby="userPasswordHelp" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+    <PasswordInput id="userPassword" aria-required="true" aria-describedby="userPasswordHelp" autoComplete="new-password"
       value={value} onChange={(event) => onChange(event.target.value)} />
     <span className="tag" id="userPasswordHelp">{t.passwordHelp}</span></div>
 }
