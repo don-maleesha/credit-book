@@ -70,6 +70,8 @@ export const en = {
     title: 'Staff sign-in',
     username: 'Username or email',
     password: 'Password',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     submit: 'Sign in',
     pending: 'Signing in…',
     failed: 'Sign-in failed. Check your username and password and try again.',
